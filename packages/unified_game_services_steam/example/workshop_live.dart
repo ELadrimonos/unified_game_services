@@ -130,6 +130,14 @@ Future<void> main(List<String> args) async {
       return 'id=${r.id.value} legal=${r.needsLegalAgreement}';
     });
     print('');
+    if (created != null && result == null) {
+      // The item exists even though the upload failed: do not leave it behind.
+      final id = created!;
+      await step(
+        'delete half-published item ${id.value}',
+        () => steam.deleteWorkshopItem(id),
+      );
+    }
     if (created != null && result != null) {
       final id = created!;
       await step('read back', () async {

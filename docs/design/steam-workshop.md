@@ -1,8 +1,8 @@
 # Steam Workshop (`ISteamUGC`) for `unified_game_services_steam`
 
 Status: **implemented** in `unified_game_services_steam` (unreleased; see its
-CHANGELOG). Verified live against appId 480 on Linux x64 and macOS arm64. Not verified:
-Windows struct layouts, offline behavior, the cursor query. See "Implementation
+CHANGELOG). Verified live against appId 480 on Linux x64, macOS arm64 and
+Windows (x64 build). Not verified: offline behavior, the cursor query. See "Implementation
 notes" at the end.
 
 Facts below come from the `steamworks` 0.4.10 sources, the Steamworks SDK in
@@ -267,8 +267,7 @@ Version: minor bump (additive API).
   metadata, key/value tags), read back, update title, favorite/unfavorite, vote
   read, playtime start/stop, app dependency add/read/remove, delete. All ok.
   An app cannot depend on itself (Steam refuses the call).
-- **Still open:** Windows layout (deduced from the
-  header), offline behavior, the cursor query variant (not exposed), votes and
+- **Still open:** offline behavior, the cursor query variant (not exposed), votes and
   item dependencies on items the account does not own (not run live, to avoid
   changing other people's items), upstream report of the dispatcher leak and
   `_instance` issues, version bump to 0.3.0.

@@ -8,8 +8,8 @@ import 'dart:typed_data';
 /// (the Windows layout). Reading UGC structs through those bindings returns
 /// garbage on Linux and macOS, so every UGC struct is decoded here by offset instead.
 ///
-/// `pack4` is verified on Linux x64 and macOS arm64 against appId 480. Windows
-/// is `pack8` **[unverified]**.
+/// Verified against appId 480: `pack4` on Linux x64 and macOS arm64, `pack8` on
+/// Windows (x64 build).
 enum UgcPack {
   /// `pack(4)`: Linux and macOS.
   pack4(4),

@@ -261,8 +261,8 @@ Things to know:
   handed to the Steam client may still complete there.
 - **Struct layouts.** `ISteamUGC` structs are `pack(4)` on Linux and
   macOS, but the `steamworks` bindings read them as `pack(8)`, so this package
-  decodes them by offset. Verified on Linux x64 and macOS arm64; Windows is
-  assumed to use `pack(8)` (unverified).
+  decodes them by offset. Windows does use `pack(8)`. Verified on Linux x64,
+  macOS arm64 and Windows (x64 build).
 - **One isolate** owns Steam and its callbacks; do not call the Workshop API
   from another isolate.
 - The Workshop EULA calls are not wrapped: the bundled `steamworks` bindings
