@@ -98,9 +98,10 @@ Future<void> main(List<String> args) async {
       final info = await steam.downloadWorkshopItem(id);
       return '${info.folder} (${info.sizeOnDisk} bytes)';
     });
-    print(
-      '      state=${steam.getWorkshopItemState(id)} '
-      'downloaded=${steam.getDownloadedWorkshopItems().contains(id)}',
+    print('      state=${steam.getWorkshopItemState(id)}');
+    await step(
+      'listed as downloaded',
+      () async => steam.getDownloadedWorkshopItems().contains(id),
     );
     if (!wasSubscribed) {
       await step('unsubscribe', () => steam.unsubscribeWorkshopItem(id));

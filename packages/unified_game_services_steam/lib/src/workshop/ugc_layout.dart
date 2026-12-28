@@ -6,12 +6,12 @@ import 'dart:typed_data';
 /// `isteamugc.h` wraps its structs in `pack(4)` or `pack(8)` depending on the
 /// platform, but the `steamworks` bindings are generated as `@Packed(8)`
 /// (the Windows layout). Reading UGC structs through those bindings returns
-/// garbage on Linux, so every UGC struct is decoded here by offset instead.
+/// garbage on Linux and macOS, so every UGC struct is decoded here by offset instead.
 ///
-/// Verified on Linux x64 (`pack4`) against appId 480; Windows is `pack8`.
-/// macOS is assumed to match Linux **[unverified]**.
+/// `pack4` is verified on Linux x64 and macOS arm64 against appId 480. Windows
+/// is `pack8` **[unverified]**.
 enum UgcPack {
-  /// `pack(4)`: Linux (verified) and macOS (unverified).
+  /// `pack(4)`: Linux and macOS.
   pack4(4),
 
   /// `pack(8)`: Windows.

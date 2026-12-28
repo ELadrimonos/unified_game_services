@@ -19,7 +19,7 @@ const int _invalidHandle = -1;
 /// [UgcBackend] over the real Steamworks SDK.
 ///
 /// Every UGC struct is decoded by offset (see [UgcPack]): the generated
-/// `@Packed(8)` structs are wrong on Linux and probably macOS. The generated
+/// `@Packed(8)` structs are wrong on Linux and macOS. The generated
 /// struct types are only used to pick the callback id when registering.
 class FfiUgcBackend implements UgcBackend {
   /// Creates the backend and registers the Workshop event handlers.

@@ -8,9 +8,10 @@
   - Publish: `createWorkshopItem`, `submitWorkshopItem`, `publishWorkshopItem` (progress, legal-agreement flag), `deleteWorkshopItem`.
   - Extended: votes, favorites, item and app dependencies, playtime tracking, `setWorkshopItemsDisabledLocally`, `setWorkshopSubscriptionsLoadOrder`, `suspendWorkshopDownloads`.
   - Errors: `WorkshopException` (Steam result code) and `NetworkException`. Every timeout is a `NetworkException`, including `downloadWorkshopItem`'s (default 10 minutes, does not cancel Steam's download).
+  - `getDownloadedWorkshopItems` throws `PlatformOperationException` when the `steam_api` library predates SDK 1.64, which added the function. Use the SDK the `steamworks` bindings target (1.64 for 0.4.10): 1.65 removed interfaces they need.
   - Uploads have no overall timeout (Steam cannot cancel them); `uploadStallTimeout` (default 15 minutes) throws `NetworkException` when stage and byte counters stop changing.
   - `dispose()` fails pending Workshop calls with `PlatformOperationException` and closes `workshopEvents`, instead of leaving them hanging.
-  - UGC structs are decoded by offset: they are `pack(4)` on Linux, but the `steamworks` bindings read them as `pack(8)`. Verified against Spacewar (480) on Linux x64; macOS and Windows layouts are unverified.
+  - UGC structs are decoded by offset: they are `pack(4)` on Linux and macOS, but the `steamworks` bindings read them as `pack(8)`. Verified against Spacewar (480) on Linux x64 and macOS arm64; the Windows layout is unverified.
   - Not covered: Workshop EULA (missing from the `steamworks` bindings).
 - `getUserNames`: display names for any Steam IDs, friends or not (for example the owners of Workshop items).
 - Fix: creating a `SteamProvider` after another one was disposed in the same process now throws a clear `PlatformOperationException` instead of calling into a shut-down Steamworks SDK. The `steamworks` package cannot re-initialize.

@@ -1723,6 +1723,10 @@ class SteamProvider extends UnifiedGameServicesPlatform {
       _workshop.installInfo(id);
 
   /// Ids of the items Steam has downloaded for this app.
+  ///
+  /// Throws a [PlatformOperationException] when the `steam_api` library
+  /// shipped with the app predates Steamworks SDK 1.64, which added this
+  /// function.
   List<WorkshopItemId> getDownloadedWorkshopItems() => _workshop.downloaded();
 
   /// Runs a Workshop query and returns one page of 50 items.

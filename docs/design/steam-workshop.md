@@ -1,7 +1,7 @@
 # Steam Workshop (`ISteamUGC`) for `unified_game_services_steam`
 
 Status: **implemented** in `unified_game_services_steam` (unreleased; see its
-CHANGELOG). Verified live against appId 480 on Linux x64. Not verified: macOS and
+CHANGELOG). Verified live against appId 480 on Linux x64 and macOS arm64. Not verified:
 Windows struct layouts, offline behavior, the cursor query. See "Implementation
 notes" at the end.
 
@@ -91,7 +91,7 @@ by hand today and needs a real API.
   that unsubscribe is deferred.
 - A single pump loop sees many unrelated callbacks (ids 304, 336, 1040011,
   1270010...). The handler registry must ignore unknown ids safely.
-- Still to check: macOS layout (needs a Mac), offline behavior, cursor query,
+- Still to check: offline behavior, cursor query,
   `CreateItemResult_t` and `SubmitItemUpdateResult_t` sizes (need a publish test).
 
 ## Phases
@@ -267,7 +267,7 @@ Version: minor bump (additive API).
   metadata, key/value tags), read back, update title, favorite/unfavorite, vote
   read, playtime start/stop, app dependency add/read/remove, delete. All ok.
   An app cannot depend on itself (Steam refuses the call).
-- **Still open:** macOS layout (needs a Mac), Windows layout (deduced from the
+- **Still open:** Windows layout (deduced from the
   header), offline behavior, the cursor query variant (not exposed), votes and
   item dependencies on items the account does not own (not run live, to avoid
   changing other people's items), upstream report of the dispatcher leak and

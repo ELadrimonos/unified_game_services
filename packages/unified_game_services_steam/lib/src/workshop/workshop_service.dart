@@ -51,9 +51,20 @@ class WorkshopService {
     );
   }
 
-  List<WorkshopItemId> downloaded() => [
-    for (final id in backend.downloadedItems()) WorkshopItemId(id),
-  ];
+  List<WorkshopItemId> downloaded() {
+    try {
+      return [for (final id in backend.downloadedItems()) WorkshopItemId(id)];
+    } on ArgumentError catch (e) {
+      // The native function is looked up on first use, and older Steamworks
+      // libraries do not export it. dart:ffi reports that as an ArgumentError.
+      throw PlatformOperationException(
+        'The loaded Steamworks library is too old to list downloaded Workshop '
+        'items. Ship steam_api from Steamworks SDK 1.64, which the bindings '
+        'target.',
+        cause: e,
+      );
+    }
+  }
 
   // ─── Queries ───────────────────────────────────────────────────────────
 

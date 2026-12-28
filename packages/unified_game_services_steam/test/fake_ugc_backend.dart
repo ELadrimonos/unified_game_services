@@ -24,6 +24,7 @@ class FakeUgcBackend implements UgcBackend {
       {};
   final Map<int, ({int downloaded, int total})> downloads = {};
   bool downloadAccepted = true;
+  Error? downloadedItemsError;
   Map<int, WorkshopItem> catalog = {};
   int totalMatching = 0;
   int nextResult = 1;
@@ -184,7 +185,10 @@ class FakeUgcBackend implements UgcBackend {
       calls.add('suspend $suspend');
 
   @override
-  List<int> downloadedItems() => installs.keys.toList();
+  List<int> downloadedItems() {
+    if (downloadedItemsError case final e?) throw e;
+    return installs.keys.toList();
+  }
 
   bool disposed = false;
   @override

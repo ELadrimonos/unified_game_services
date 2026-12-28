@@ -48,6 +48,25 @@ void main() {
       expect(info.folder, '/w/42');
       expect(info.updatedAt, DateTime.utc(2023, 11, 14, 22, 13, 20));
     });
+
+    test('downloaded wraps ids', () {
+      fake.installs[42] = _install;
+      expect(service.downloaded(), [_id]);
+    });
+
+    test('downloaded reports a Steamworks library without the function', () {
+      // What dart:ffi throws when a symbol lookup fails.
+      final cause = ArgumentError('Failed to lookup symbol');
+      fake.downloadedItemsError = cause;
+      expect(
+        service.downloaded,
+        throwsA(
+          isA<PlatformOperationException>()
+              .having((e) => e.message, 'message', contains('too old'))
+              .having((e) => e.cause, 'cause', same(cause)),
+        ),
+      );
+    });
   });
 
   group('queries', () {
