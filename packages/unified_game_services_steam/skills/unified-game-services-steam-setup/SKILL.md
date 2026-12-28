@@ -154,9 +154,9 @@ the global reference; it does not dispose native resources.
 - Do not dispose a provider and create another in the same process: the
   Steamworks SDK cannot be initialized twice after shutdown, and the second
   provider throws `PlatformOperationException`. Keep one provider alive.
-- Workshop (`ISteamUGC`): Steam-specific methods whose names contain
-  `Workshop` (`queryWorkshopItems`, `downloadWorkshopItem`,
-  `publishWorkshopItem`...), reached with `GameServices.provider<SteamProvider>()`.
+- Workshop (`ISteamUGC`): Steam-specific methods on `SteamProvider.workshop`
+  (`queryItems`, `download`, `publish`...), reached with
+  `GameServices.provider<SteamProvider>()!.workshop`.
   Enable the Workshop and Steam Cloud quota in the Steamworks admin first; test
   with appId 480. Unsubscribing is deferred until the game exits. Do not call
   the Workshop from a second isolate.

@@ -2,15 +2,15 @@
 
 ## Unreleased
 
-- **Steam Workshop (`ISteamUGC`)** as Steam-specific extras on `SteamProvider` (every member has `Workshop` in its name; not part of the unified interface):
-  - Browse: `queryWorkshopItems` (all items or a user's lists with `WorkshopQuery.user`; sort, text search, tags, key/value tags, trend window, playtime stats, language, cache), `getWorkshopItems`, pages of 50.
-  - Consume: `subscribeWorkshopItem`, `unsubscribeWorkshopItem`, `downloadWorkshopItem`, `getWorkshopDownloadProgress`, `watchWorkshopDownload`, `getSubscribedWorkshopItems`, `getWorkshopItemState`, `getWorkshopInstallInfo`, `getDownloadedWorkshopItems`, `workshopEvents`.
-  - Publish: `createWorkshopItem`, `submitWorkshopItem`, `publishWorkshopItem` (progress, legal-agreement flag), `deleteWorkshopItem`.
-  - Extended: votes, favorites, item and app dependencies, playtime tracking, `setWorkshopItemsDisabledLocally`, `setWorkshopSubscriptionsLoadOrder`, `suspendWorkshopDownloads`.
-  - Errors: `WorkshopException` (Steam result code) and `NetworkException`. Every timeout is a `NetworkException`, including `downloadWorkshopItem`'s (default 10 minutes, does not cancel Steam's download).
-  - `getDownloadedWorkshopItems` throws `PlatformOperationException` when the `steam_api` library predates SDK 1.64, which added the function. Use the SDK the `steamworks` bindings target (1.64 for 0.4.10): 1.65 removed interfaces they need.
+- **Steam Workshop (`ISteamUGC`)** through `SteamProvider.workshop`, a `SteamWorkshop` (Steam-specific, not part of the unified interface):
+  - Browse: `queryItems` (all items or a user's lists with `WorkshopQuery.user`; sort, text search, tags, key/value tags, trend window, playtime stats, language, cache) in pages of 50, `queryAll` (a stream over every page), `getItems` (up to 4 requests in parallel). Listings return shortened descriptions unless `includeLongDescription` is set; `getItems` returns them in full.
+  - Consume: `subscribe`, `unsubscribe`, `download`, `getDownloadProgress`, `watchDownload`, `getSubscribedItems`, `getItemState`, `getInstallInfo`, `getDownloadedItems`, `events`.
+  - Publish: `create`, `submit`, `publish` (progress, legal-agreement flag), `delete`.
+  - Extended: votes, favorites, item and app dependencies, playtime tracking, `setItemsDisabledLocally`, `setSubscriptionsLoadOrder`, `pauseDownloads`, `resumeDownloads`.
+  - Errors: `WorkshopException` (Steam result code), `NetworkException`, and `PlatformOperationException` when Steam refuses a request. Every timeout is a `NetworkException`, including `download`'s (default 10 minutes, does not cancel Steam's download).
+  - `getDownloadedItems` throws `PlatformOperationException` when the `steam_api` library predates SDK 1.64, which added the function. Use the SDK the `steamworks` bindings target (1.64 for 0.4.10): 1.65 removed interfaces they need.
   - Uploads have no overall timeout (Steam cannot cancel them); `uploadStallTimeout` (default 15 minutes) throws `NetworkException` when stage and byte counters stop changing.
-  - `dispose()` fails pending Workshop calls with `PlatformOperationException` and closes `workshopEvents`, instead of leaving them hanging.
+  - `dispose()` fails pending Workshop calls with `PlatformOperationException` and closes `workshop.events`, instead of leaving them hanging. A `SteamWorkshop` used after that throws too.
   - UGC structs are decoded by offset: they are `pack(4)` on Linux and macOS, but the `steamworks` bindings read them as `pack(8)`. Verified against Spacewar (480) on Linux x64, macOS arm64 and Windows (x64 build, `pack(8)`).
   - Not covered: Workshop EULA (missing from the `steamworks` bindings).
 - `getUserNames`: display names for any Steam IDs, friends or not (for example the owners of Workshop items).

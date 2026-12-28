@@ -10,6 +10,7 @@ import 'package:unified_game_services_platform_interface/unified_game_services_p
 
 import 'ugc_backend.dart';
 import 'ugc_layout.dart';
+import 'workshop_errors.dart';
 import 'workshop_models.dart';
 
 /// `k_UGCQueryHandleInvalid` / `k_UGCUpdateHandleInvalid` (`0xffffffffffffffff`)

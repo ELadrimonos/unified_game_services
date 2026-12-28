@@ -40,16 +40,16 @@ Future<void> main(List<String> args) async {
 
   await step('sign in', () async => (await steam.signIn())?.displayName);
 
-  print('subscribed now: ${steam.getSubscribedWorkshopItems()}');
+  print('subscribed now: ${steam.workshop.getSubscribedItems()}');
   final events = <String>[];
-  final sub = steam.workshopEvents.listen(
+  final sub = steam.workshop.events.listen(
     (e) => events.add(e.runtimeType.toString()),
   );
 
   final page = await step(
     'query page 1',
     () =>
-        steam.queryWorkshopItems(const WorkshopQuery(includeStatistics: true)),
+        steam.workshop.queryItems(const WorkshopQuery(includeStatistics: true)),
   );
   if (page != null) {
     final first = page.items.first;
@@ -61,14 +61,19 @@ Future<void> main(List<String> args) async {
       'stats=${first.statistics.length}',
     );
     await step('details of 3 ids', () async {
-      final items = await steam.getWorkshopItems([
+      final items = await steam.workshop.getItems([
         for (final i in page.items.take(3)) i.id,
       ]);
       return items.map((i) => i.title).toList();
     });
   }
+  await step('stream 120 items across pages', () async {
+    final items = await steam.workshop.queryAll().take(120).toList();
+    if (items.length != 120) throw StateError('got ${items.length}');
+    return '${items.length} items';
+  });
   await step('text search "minecraft"', () async {
-    final p = await steam.queryWorkshopItems(
+    final p = await steam.workshop.queryItems(
       const WorkshopQuery(
         sort: WorkshopSort.rankedByTextSearch,
         searchText: 'minecraft',
@@ -78,7 +83,7 @@ Future<void> main(List<String> args) async {
     return '${p.totalMatching} matches';
   });
   await step('my favorites (user query)', () async {
-    final p = await steam.queryWorkshopItems(
+    final p = await steam.workshop.queryItems(
       const WorkshopQuery.user(list: WorkshopUserList.favorited),
     );
     return '${p.items.length} items';
@@ -92,19 +97,19 @@ Future<void> main(List<String> args) async {
     print(
       'round trip on ${id.value} "${smallest.title}" (${smallest.fileSize} bytes)',
     );
-    final wasSubscribed = steam.getWorkshopItemState(id).isSubscribed;
-    await step('subscribe', () => steam.subscribeWorkshopItem(id));
+    final wasSubscribed = steam.workshop.getItemState(id).isSubscribed;
+    await step('subscribe', () => steam.workshop.subscribe(id));
     await step('download', () async {
-      final info = await steam.downloadWorkshopItem(id);
+      final info = await steam.workshop.download(id);
       return '${info.folder} (${info.sizeOnDisk} bytes)';
     });
-    print('      state=${steam.getWorkshopItemState(id)}');
+    print('      state=${steam.workshop.getItemState(id)}');
     await step(
       'listed as downloaded',
-      () async => steam.getDownloadedWorkshopItems().contains(id),
+      () async => steam.workshop.getDownloadedItems().contains(id),
     );
     if (!wasSubscribed) {
-      await step('unsubscribe', () => steam.unsubscribeWorkshopItem(id));
+      await step('unsubscribe', () => steam.workshop.unsubscribe(id));
     }
   }
 
@@ -113,7 +118,7 @@ Future<void> main(List<String> args) async {
     File('${dir.path}/hello.txt').writeAsStringSync('hello workshop');
     WorkshopItemId? created;
     final result = await step('publish (private)', () async {
-      final r = await steam.publishWorkshopItem(
+      final r = await steam.workshop.publish(
         WorkshopItemUpdate(
           title: 'unified_game_services live test',
           description: 'Created by an automated check; safe to delete.',
@@ -135,13 +140,13 @@ Future<void> main(List<String> args) async {
       final id = created!;
       await step(
         'delete half-published item ${id.value}',
-        () => steam.deleteWorkshopItem(id),
+        () => steam.workshop.delete(id),
       );
     }
     if (created != null && result != null) {
       final id = created!;
       await step('read back', () async {
-        final items = await steam.getWorkshopItems(
+        final items = await steam.workshop.getItems(
           [id],
           query: const WorkshopQuery(
             includeMetadata: true,
@@ -154,31 +159,31 @@ Future<void> main(List<String> args) async {
             'fileSize=${i.fileSize}';
       });
       await step('update title', () async {
-        final r = await steam.submitWorkshopItem(
+        final r = await steam.workshop.submit(
           id,
           const WorkshopItemUpdate(title: 'unified_game_services live test v2'),
           changeNote: 'rename',
         );
         return r.id.value;
       });
-      await step('favorite', () => steam.favoriteWorkshopItem(id));
-      await step('unfavorite', () => steam.unfavoriteWorkshopItem(id));
-      await step('vote', () => steam.getWorkshopItemVote(id));
+      await step('favorite', () => steam.workshop.favorite(id));
+      await step('unfavorite', () => steam.workshop.unfavorite(id));
+      await step('vote', () => steam.workshop.getVote(id));
       await step('playtime start/stop', () async {
-        await steam.startWorkshopPlaytimeTracking([id]);
-        await steam.stopWorkshopPlaytimeTracking([id]);
+        await steam.workshop.startPlaytimeTracking([id]);
+        await steam.workshop.stopPlaytimeTracking([id]);
       });
       await step('app dependency add/read/remove', () async {
         // An app cannot depend on itself, so use another one (Half-Life 2).
         const other = 220;
-        await steam.addWorkshopAppDependency(id, other);
-        final deps = await steam.getWorkshopAppDependencies(id);
-        await steam.removeWorkshopAppDependency(id, other);
+        await steam.workshop.addAppDependency(id, other);
+        final deps = await steam.workshop.getAppDependencies(id);
+        await steam.workshop.removeAppDependency(id, other);
         return deps;
       });
-      await step('delete', () => steam.deleteWorkshopItem(id));
+      await step('delete', () => steam.workshop.delete(id));
       await step('gone after delete', () async {
-        final items = await steam.getWorkshopItems([id]);
+        final items = await steam.workshop.getItems([id]);
         return 'found=${items.length}';
       });
     }

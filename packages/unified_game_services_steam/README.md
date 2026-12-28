@@ -185,9 +185,9 @@ the recommended path for "log in / link with Steam" against your own service.
 
 ### Steam Workshop
 
-The whole `ISteamUGC` Workshop API is available as Steam-specific methods on
-`SteamProvider` (not part of the unified interface, because no other provider
-has an equivalent). Every member has `Workshop` in its name. Local reads are
+The whole `ISteamUGC` Workshop API is available through
+`SteamProvider.workshop` (a `SteamWorkshop`). It is not part of the unified
+interface, because no other provider has an equivalent. Local reads are
 synchronous; anything that talks to Steam returns a `Future`.
 
 ```dart
@@ -195,24 +195,29 @@ final steam = GameServices.provider<SteamProvider>()!;
 await steam.signIn();
 
 // Browse (50 items per page, pages start at 1).
-final page = await steam.queryWorkshopItems(
+final page = await steam.workshop.queryItems(
   const WorkshopQuery(sort: WorkshopSort.rankedByTrend, trendDays: 7),
 );
 print('${page.totalMatching} items, more: ${page.hasMore}');
 
+// Or walk the pages; the next one is requested only when needed.
+await for (final item in steam.workshop.queryAll().take(120)) {
+  print(item.title);
+}
+
 // Subscribe and wait until the files are on disk.
 final item = page.items.first;
-await steam.subscribeWorkshopItem(item.id);
-final install = await steam.downloadWorkshopItem(item.id);
+await steam.workshop.subscribe(item.id);
+final install = await steam.workshop.download(item.id);
 print(install.folder); // .../steamapps/workshop/content/<appId>/<id>
 
 // What the player already has (local, synchronous).
-for (final id in steam.getSubscribedWorkshopItems()) {
-  if (steam.getWorkshopItemState(id).isReadyToUse) { /* load it */ }
+for (final id in steam.workshop.getSubscribedItems()) {
+  if (steam.workshop.getItemState(id).isReadyToUse) { /* load it */ }
 }
 
 // Publish a private item and follow the upload.
-final result = await steam.publishWorkshopItem(
+final result = await steam.workshop.publish(
   WorkshopItemUpdate(
     title: 'My level',
     visibility: WorkshopVisibility.private,
@@ -228,11 +233,11 @@ if (result.needsLegalAgreement) {
 }
 ```
 
-Also available: `getWorkshopItems`, user lists (`WorkshopQuery.user`),
-`unsubscribeWorkshopItem`, `watchWorkshopDownload`, `workshopEvents`,
-`submitWorkshopItem`, `deleteWorkshopItem`, votes, favorites, item and app
-dependencies, playtime tracking, `setWorkshopItemsDisabledLocally`,
-`setWorkshopSubscriptionsLoadOrder` and `suspendWorkshopDownloads`.
+Also available on `steam.workshop`: `getItems`, user lists
+(`WorkshopQuery.user`), `unsubscribe`, `watchDownload`, `events`, `submit`,
+`delete`, votes, favorites, item and app dependencies, playtime tracking,
+`setItemsDisabledLocally`, `setSubscriptionsLoadOrder`, `pauseDownloads` and
+`resumeDownloads`.
 
 Things to know:
 
@@ -240,25 +245,28 @@ Things to know:
   set the Steam Cloud quota (preview images live there) and the Workshop
   visibility. Test with Spacewar (appId 480). Items stay hidden until their
   author accepts the Workshop legal agreement.
+- **Descriptions.** Listings return only the beginning of each description. Pass
+  `includeLongDescription: true`, or use `getItems`, for the full text.
 - **Unsubscribing is deferred.** Steam removes the files when the game exits,
   so an unsubscribed item can still report as installed.
 - **Errors.** A Steam result code becomes `WorkshopException` (with `eresult`);
   no connection, timeout and service-unavailable become `NetworkException`.
-  Calls that talk to Steam time out after 30 s with `NetworkException`.
-  `downloadWorkshopItem` waits up to 10 minutes by default (`timeout:`, `null`
+  A request Steam refuses outright throws `PlatformOperationException`. Calls that talk to Steam time out after 30 s with `NetworkException`.
+  `download` waits up to 10 minutes by default (`timeout:`, `null`
   waits forever) and also throws `NetworkException`; the timeout does not
   cancel anything, Steam keeps downloading.
 - **Uploads** cannot be cancelled, so there is no overall timeout. Instead
-  `submitWorkshopItem` and `publishWorkshopItem` throw `NetworkException` when
+  `submit` and `publish` throw `NetworkException` when
   nothing changes for `uploadStallTimeout` (15 minutes by default, `null`
   disables it); Steam may still finish the upload, so check the item before
   retrying. Exceptions thrown by `onProgress` are ignored. If
-  `publishWorkshopItem` fails after the item was created, the empty item
-  remains: use `onCreated` to get its id and retry with `submitWorkshopItem` or
+  `publish` fails after the item was created, the empty item
+  remains: use `onCreated` to get its id and retry with `submit` or
   remove it.
 - **`dispose()`** fails every pending Workshop call with
-  `PlatformOperationException` and closes `workshopEvents`. An upload already
-  handed to the Steam client may still complete there.
+  `PlatformOperationException` and closes `workshop.events`. A
+  `SteamWorkshop` you kept throws the same exception afterwards. An upload
+  already handed to the Steam client may still complete there.
 - **Struct layouts.** `ISteamUGC` structs are `pack(4)` on Linux and
   macOS, but the `steamworks` bindings read them as `pack(8)`, so this package
   decodes them by offset. Windows does use `pack(8)`. Verified on Linux x64,
