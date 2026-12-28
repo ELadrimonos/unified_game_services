@@ -45,9 +45,10 @@ by hand today and needs a real API.
 
 ## Design decisions (agreed)
 
-1. **Flat methods on `SteamProvider`**, implemented in `part` files to keep the base
-   file manageable. The web stub mirrors every signature with `throw UnsupportedError`;
-   `api.txt` resolves the stub, so the golden covers them.
+1. **Grouped in `SteamProvider.workshop`** (a `SteamWorkshop`). This replaces the
+   flat methods first agreed: they were 30 of the provider's 41 own members and hid
+   the rest of the Steam extras in autocompletion. The class has no FFI, so web
+   exports the same one and `api.txt` covers it.
 2. **`WorkshopItemId` is an extension type over `int`** (`PublishedFileId_t` is a numeric u64).
 3. **Pagination:** page-based public API (`WorkshopQuery.page`, `WorkshopPage.hasMore`) plus
    an optional opaque `nextCursor`. Confirm cursor behavior in phase 0 before exposing it.
@@ -135,25 +136,25 @@ structs by offset.
   `generated/enums/eresult.dart`.
 - Types: `WorkshopItemId`, `WorkshopItemState`, `WorkshopInstallInfo`, `WorkshopItem`,
   `WorkshopQuery`, `WorkshopPage`, enums.
-- Methods: `getSubscribedWorkshopItems`, `getWorkshopItemState`, `getWorkshopInstallInfo`,
-  `queryWorkshopItems`, `getWorkshopItems` (chunked by 50 **[ASSUMPTION]**).
+- Methods: `getSubscribedItems`, `getItemState`, `getInstallInfo`,
+  `queryItems`, `getItems` (chunked by 50 **[ASSUMPTION]**).
 - Note: `GetItemInstallInfo` marks the item as "used" on the user's account; do not call it
   in a loop just to list items.
 
 ### Phase 2: subscribe, download, events
 
-- `subscribeWorkshopItem`, `unsubscribeWorkshopItem` (the item is removed when the game
+- `subscribe`, `unsubscribe` (the item is removed when the game
   exits, not immediately).
-- `downloadWorkshopItem` (waits for `DownloadItemResult_t`, filters by appId),
-  `getWorkshopDownloadProgress`, `watchWorkshopDownload` (polling).
-- `workshopEvents`: `ItemInstalled_t`, `DownloadItemResult_t`, external
+- `download` (waits for `DownloadItemResult_t`, filters by appId),
+  `getDownloadProgress`, `watchDownload` (polling).
+- `events`: `ItemInstalled_t`, `DownloadItemResult_t`, external
   `RemoteStoragePublishedFileSubscribed/Unsubscribed_t`, `UserSubscribedItemsListChanged_t`,
   all registered in `_ensureInit`.
 
 ### Phase 3a: publish core
 
-- `createWorkshopItem`, `submitWorkshopItem`, `publishWorkshopItem` (create + submit),
-  `deleteWorkshopItem`.
+- `create`, `submit`, `publish` (create + submit),
+  `delete`.
 - `WorkshopItemUpdate`, `WorkshopUploadProgress` (polling `getItemUpdateProgress`),
   `WorkshopPublishResult.needsLegalAgreement`.
 - Tags via `SteamParamStringArray` (manual `char**` allocation).
@@ -168,7 +169,7 @@ structs by offset.
 Votes, favorites and follows; item and app dependencies; additional previews
 (images/videos); key-value tags; children; item statistics; playtime tracking and
 playtime sort orders; Workshop EULA; `setItemsDisabledLocally`,
-`setSubscriptionsLoadOrder`, `suspendDownloads`; content descriptors.
+`setSubscriptionsLoadOrder`, `pauseDownloads`, `resumeDownloads`; content descriptors.
 
 ### Phase 4: closing
 
@@ -224,13 +225,15 @@ Version: minor bump (additive API).
 - **Layout.** `lib/src/workshop/`: `workshop_models.dart` (public, pure Dart, also
   exported on web), `ugc_layout.dart` (offset decoders and `UgcStructShape`),
   `ugc_backend.dart` (interface), `ffi_ugc_backend.dart` (real SDK),
-  `workshop_service.dart` (logic: validation, chunking, errors, download wait).
-  The provider methods are flat delegates in `unified_game_services_steam_base.dart`
-  and mirrored in the web stub (checked by diffing the member names).
+  `steam_workshop.dart` (public API and logic: chunking, errors, download wait),
+  `workshop_validation.dart` and `workshop_errors.dart` (internal helpers).
+  On web `SteamProvider.workshop` throws `UnsupportedError`.
 - **No `part` files.** A `part` cannot add methods to a class, and an extension
-  would not appear in `api.txt` or the stub. The logic lives in `WorkshopService`
-  and the provider keeps thin methods.
-- **Backend created lazily** on the first Workshop call, not in `_ensureInit`, so
+  would not appear in `api.txt` or the stub. The provider only has the `workshop`
+  getter.
+- **Use after `dispose()`.** Callers can keep a `SteamWorkshop`, so every backend
+  access is guarded and throws `PlatformOperationException` once disposed.
+- **Backend created lazily** when `workshop` is first read, not in `_ensureInit`, so
   providers that never use the Workshop register no handlers. Events before that
   first call are not delivered (documented).
 - **Failed call results.** The `steamworks` dispatcher drops a failed call result

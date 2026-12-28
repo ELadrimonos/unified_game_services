@@ -134,3 +134,7 @@ abstract interface class UgcBackend {
   /// `PlatformOperationException`. Safe to call twice.
   void dispose();
 }
+
+/// Tests only: when set, `SteamProvider.workshop` uses this backend instead of
+/// Steamworks. Not exported by the package.
+UgcBackend Function()? debugUgcBackendFactory;

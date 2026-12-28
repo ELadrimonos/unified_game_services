@@ -62,7 +62,7 @@ Checklist:
   stdout.writeln('OK');
   stdout.writeln('Player: ${player?.displayName} (id ${player?.id})');
 
-  steam.workshopEvents.listen(
+  steam.workshop.events.listen(
     (e) => stdout.writeln('\n[workshop] ${e.runtimeType}'),
   );
   steam.events.listen((e) {
@@ -285,11 +285,11 @@ Spacewar leaderboards: ${_spacewarLeaderboards.join(', ')}
           lobby = null;
           stdout.writeln('Left.');
         case '21':
-          final ids = steam.getSubscribedWorkshopItems();
+          final ids = steam.workshop.getSubscribedItems();
           stdout.writeln('${ids.length} subscribed items:');
           for (final id in ids) {
-            final st = steam.getWorkshopItemState(id);
-            final info = steam.getWorkshopInstallInfo(id);
+            final st = steam.workshop.getItemState(id);
+            final info = steam.workshop.getInstallInfo(id);
             stdout.writeln(
               '  ${id.value}  '
               '${st.isReadyToUse
@@ -304,14 +304,13 @@ Spacewar leaderboards: ${_spacewarLeaderboards.join(', ')}
         case '22':
           final text = _prompt('Search text (empty = best rated)');
           final page = int.tryParse(_prompt('Page (1)')) ?? 1;
-          final result = await steam.queryWorkshopItems(
+          final result = await steam.workshop.queryItems(
             WorkshopQuery(
               sort: text.isEmpty
                   ? WorkshopSort.rankedByVote
                   : WorkshopSort.rankedByTextSearch,
               searchText: text.isEmpty ? null : text,
               page: page,
-              includeLongDescription: false,
             ),
           );
           browsed = result.items;
@@ -334,10 +333,10 @@ Spacewar leaderboards: ${_spacewarLeaderboards.join(', ')}
             stdout.writeln('Not a valid item.');
             break;
           }
-          await steam.subscribeWorkshopItem(id);
+          await steam.workshop.subscribe(id);
           stdout.writeln('Subscribed. Downloading…');
-          final download = steam.downloadWorkshopItem(id);
-          final progress = steam.watchWorkshopDownload(id).listen((p) {
+          final download = steam.workshop.download(id);
+          final progress = steam.workshop.watchDownload(id).listen((p) {
             final f = p.fraction;
             stdout.write(
               '\r  ${f == null ? '…' : '${(f * 100).toStringAsFixed(0)}%'} '
@@ -361,7 +360,7 @@ Spacewar leaderboards: ${_spacewarLeaderboards.join(', ')}
             stdout.writeln('Not a valid item.');
             break;
           }
-          await steam.unsubscribeWorkshopItem(id);
+          await steam.workshop.unsubscribe(id);
           stdout.writeln(
             'Unsubscribed. Steam removes the files when the game exits.',
           );
@@ -380,7 +379,7 @@ Spacewar leaderboards: ${_spacewarLeaderboards.join(', ')}
             (v) => v.name == vis,
             orElse: () => WorkshopVisibility.private,
           );
-          final result = await steam.publishWorkshopItem(
+          final result = await steam.workshop.publish(
             WorkshopItemUpdate(
               title: title.isEmpty ? 'Untitled' : title,
               visibility: visibility,
@@ -399,11 +398,8 @@ Spacewar leaderboards: ${_spacewarLeaderboards.join(', ')}
             '${result.needsLegalAgreement ? 'Accept the Workshop legal agreement: ${result.legalAgreementUri}' : ''}',
           );
         case '26':
-          final mine = await steam.queryWorkshopItems(
-            const WorkshopQuery.user(
-              list: WorkshopUserList.published,
-              includeLongDescription: false,
-            ),
+          final mine = await steam.workshop.queryItems(
+            const WorkshopQuery.user(list: WorkshopUserList.published),
           );
           if (mine.items.isEmpty) {
             stdout.writeln('You have no published items in this app.');
@@ -423,7 +419,7 @@ Spacewar leaderboards: ${_spacewarLeaderboards.join(', ')}
             stdout.writeln('Cancelled.');
             break;
           }
-          await steam.deleteWorkshopItem(victim.id);
+          await steam.workshop.delete(victim.id);
           stdout.writeln('Deleted.');
         case '0':
         case null:

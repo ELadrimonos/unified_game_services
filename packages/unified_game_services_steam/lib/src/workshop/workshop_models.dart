@@ -622,7 +622,7 @@ class WorkshopQuery {
     this.language,
     this.trendDays,
     this.playtimeStatsDays,
-    this.includeLongDescription = true,
+    this.includeLongDescription = false,
     this.includeMetadata = false,
     this.includeChildren = false,
     this.includeAdditionalPreviews = false,
@@ -648,7 +648,7 @@ class WorkshopQuery {
     this.excludedTags = const [],
     this.matchAnyTag = false,
     this.language,
-    this.includeLongDescription = true,
+    this.includeLongDescription = false,
     this.includeMetadata = false,
     this.includeChildren = false,
     this.includeAdditionalPreviews = false,
@@ -701,7 +701,10 @@ class WorkshopQuery {
   /// Fills the playtime statistics over this many days.
   final int? playtimeStatsDays;
 
-  /// Fetch the full description.
+  /// Fetch the full description (up to 8000 bytes per item).
+  ///
+  /// Off by default, so listings stay light: Steam then returns only the
+  /// beginning of the text.
   final bool includeLongDescription;
 
   /// Fetch developer metadata.
@@ -742,6 +745,62 @@ class WorkshopQuery {
 
   /// Whether this reads a user list instead of all items.
   bool get isUserQuery => userList != null;
+
+  /// A copy with the given fields replaced. It cannot reset a field to `null`.
+  WorkshopQuery copyWith({
+    WorkshopSort? sort,
+    WorkshopContentType? contentType,
+    int? page,
+    String? searchText,
+    List<String>? requiredTags,
+    List<String>? excludedTags,
+    bool? matchAnyTag,
+    Map<String, String>? requiredKeyValueTags,
+    String? language,
+    int? trendDays,
+    int? playtimeStatsDays,
+    bool? includeLongDescription,
+    bool? includeMetadata,
+    bool? includeChildren,
+    bool? includeAdditionalPreviews,
+    bool? includeKeyValueTags,
+    bool? includePreviewUrl,
+    bool? includeStatistics,
+    Duration? allowCachedResponseFor,
+    int? appId,
+    int? creatorAppId,
+    WorkshopUserList? userList,
+    WorkshopUserSort? userSort,
+    int? userAccountId,
+  }) => WorkshopQuery(
+    sort: sort ?? this.sort,
+    contentType: contentType ?? this.contentType,
+    page: page ?? this.page,
+    searchText: searchText ?? this.searchText,
+    requiredTags: requiredTags ?? this.requiredTags,
+    excludedTags: excludedTags ?? this.excludedTags,
+    matchAnyTag: matchAnyTag ?? this.matchAnyTag,
+    requiredKeyValueTags: requiredKeyValueTags ?? this.requiredKeyValueTags,
+    language: language ?? this.language,
+    trendDays: trendDays ?? this.trendDays,
+    playtimeStatsDays: playtimeStatsDays ?? this.playtimeStatsDays,
+    includeLongDescription:
+        includeLongDescription ?? this.includeLongDescription,
+    includeMetadata: includeMetadata ?? this.includeMetadata,
+    includeChildren: includeChildren ?? this.includeChildren,
+    includeAdditionalPreviews:
+        includeAdditionalPreviews ?? this.includeAdditionalPreviews,
+    includeKeyValueTags: includeKeyValueTags ?? this.includeKeyValueTags,
+    includePreviewUrl: includePreviewUrl ?? this.includePreviewUrl,
+    includeStatistics: includeStatistics ?? this.includeStatistics,
+    allowCachedResponseFor:
+        allowCachedResponseFor ?? this.allowCachedResponseFor,
+    appId: appId ?? this.appId,
+    creatorAppId: creatorAppId ?? this.creatorAppId,
+    userList: userList ?? this.userList,
+    userSort: userSort ?? this.userSort,
+    userAccountId: userAccountId ?? this.userAccountId,
+  );
 }
 
 /// One page of query results.
@@ -767,7 +826,7 @@ class WorkshopPage {
   final bool cachedResponse;
 
   /// Whether a later page can hold more items.
-  bool get hasMore => totalMatching > (page - 1) * 50 + items.length;
+  bool get hasMore => totalMatching > page * 50;
 
   @override
   String toString() =>
@@ -1070,31 +1129,4 @@ class WorkshopException extends PlatformOperationException {
 
   /// `k_EResultLimitExceeded`: quota exceeded (for example Steam Cloud).
   bool get isLimitExceeded => eresult == 25;
-}
-
-/// Maps a failing `EResult` to a [GameServiceException].
-GameServiceException workshopErrorFor(int eresult, String what) {
-  const names = {
-    2: 'Fail',
-    3: 'NoConnection',
-    8: 'InvalidParam',
-    9: 'FileNotFound',
-    10: 'Busy',
-    15: 'AccessDenied',
-    16: 'Timeout',
-    17: 'Banned',
-    20: 'ServiceUnavailable',
-    21: 'NotLoggedOn',
-    24: 'InsufficientPrivilege',
-    25: 'LimitExceeded',
-    26: 'Revoked',
-    27: 'Expired',
-    29: 'DuplicateRequest',
-  };
-  final name = names[eresult] ?? 'EResult $eresult';
-  final message = '$what failed: $name ($eresult).';
-  return switch (eresult) {
-    3 || 16 || 20 => NetworkException(message),
-    _ => WorkshopException(message, eresult: eresult),
-  };
 }

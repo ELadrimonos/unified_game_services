@@ -4,7 +4,9 @@ import 'package:test/test.dart';
 import 'package:unified_game_services_platform_interface/unified_game_services_platform_interface.dart';
 import 'package:unified_game_services_steam/src/workshop/ugc_backend.dart';
 import 'package:unified_game_services_steam/src/workshop/workshop_models.dart';
-import 'package:unified_game_services_steam/src/workshop/workshop_service.dart';
+import 'package:unified_game_services_steam/src/workshop/steam_workshop.dart';
+import 'package:unified_game_services_steam/src/workshop/workshop_errors.dart';
+import 'package:unified_game_services_steam/src/workshop/workshop_validation.dart';
 
 import 'fake_ugc_backend.dart';
 
@@ -13,17 +15,17 @@ const _install = (folder: '/w/42', sizeOnDisk: 10, timestamp: 1700000000);
 
 void main() {
   late FakeUgcBackend fake;
-  late WorkshopService service;
+  late SteamWorkshop service;
 
   setUp(() {
     fake = FakeUgcBackend();
-    service = WorkshopService(fake);
+    service = SteamWorkshop(fake);
   });
 
   group('local state', () {
     test('subscribed wraps ids', () {
       fake.subscribed = [1, 2];
-      expect(service.subscribed(), [
+      expect(service.getSubscribedItems(), [
         const WorkshopItemId(1),
         const WorkshopItemId(2),
       ]);
@@ -31,27 +33,27 @@ void main() {
 
     test('state flags', () {
       fake.states[42] = 1 | 4 | 8;
-      final s = service.state(_id);
+      final s = service.getItemState(_id);
       expect(s.isSubscribed, isTrue);
       expect(s.isInstalled, isTrue);
       expect(s.needsUpdate, isTrue);
       expect(s.isReadyToUse, isTrue);
       fake.states[42] = 1 | 4 | 16;
-      expect(service.state(_id).isReadyToUse, isFalse);
-      expect(service.state(const WorkshopItemId(7)).isNone, isTrue);
+      expect(service.getItemState(_id).isReadyToUse, isFalse);
+      expect(service.getItemState(const WorkshopItemId(7)).isNone, isTrue);
     });
 
     test('installInfo converts the timestamp to UTC', () {
-      expect(service.installInfo(_id), isNull);
+      expect(service.getInstallInfo(_id), isNull);
       fake.installs[42] = _install;
-      final info = service.installInfo(_id)!;
+      final info = service.getInstallInfo(_id)!;
       expect(info.folder, '/w/42');
       expect(info.updatedAt, DateTime.utc(2023, 11, 14, 22, 13, 20));
     });
 
     test('downloaded wraps ids', () {
       fake.installs[42] = _install;
-      expect(service.downloaded(), [_id]);
+      expect(service.getDownloadedItems(), [_id]);
     });
 
     test('downloaded reports a Steamworks library without the function', () {
@@ -59,7 +61,7 @@ void main() {
       final cause = ArgumentError('Failed to lookup symbol');
       fake.downloadedItemsError = cause;
       expect(
-        service.downloaded,
+        service.getDownloadedItems,
         throwsA(
           isA<PlatformOperationException>()
               .having((e) => e.message, 'message', contains('too old'))
@@ -73,7 +75,7 @@ void main() {
     test('page reports hasMore from the total', () async {
       fake.catalog = {for (var i = 1; i <= 3; i++) i: fakeItem(i)};
       fake.totalMatching = 120;
-      final p = await service.query(const WorkshopQuery(page: 1));
+      final p = await service.queryItems(const WorkshopQuery(page: 1));
       expect(p.items, hasLength(3));
       expect(p.totalMatching, 120);
       expect(p.cachedResponse, isTrue);
@@ -84,7 +86,7 @@ void main() {
     test('last page has no more', () async {
       fake.catalog = {1: fakeItem(1)};
       fake.totalMatching = 51;
-      final p = await service.query(const WorkshopQuery(page: 2));
+      final p = await service.queryItems(const WorkshopQuery(page: 2));
       expect(p.hasMore, isFalse);
     });
 
@@ -92,7 +94,7 @@ void main() {
       fake.catalog = {for (var i = 1; i <= 120; i++) i: fakeItem(i)}
         ..remove(60);
       final ids = [for (var i = 120; i >= 1; i--) WorkshopItemId(i)];
-      final items = await service.items(ids);
+      final items = await service.getItems(ids);
       expect(fake.idChunks.map((c) => c.length), [50, 50, 20]);
       expect(items, hasLength(119));
       expect(items.first.id.value, 120);
@@ -100,8 +102,118 @@ void main() {
     });
 
     test('items with no ids makes no call', () async {
-      expect(await service.items(const []), isEmpty);
+      expect(await service.getItems(const []), isEmpty);
       expect(fake.idChunks, isEmpty);
+    });
+
+    test('items fetches a few chunks at a time, never all at once', () async {
+      var active = 0;
+      var peak = 0;
+      fake.queryBehavior = (_, ids) async {
+        peak = ++active > peak ? active : peak;
+        // Later chunks answer first; the order must still hold.
+        await Future<void>.delayed(Duration(milliseconds: 500 ~/ ids!.first));
+        active--;
+        return UgcQueryOutput(
+          items: [for (final id in ids) fakeItem(id)],
+          totalMatching: ids.length,
+        );
+      };
+      final ids = [for (var i = 1; i <= 500; i++) WorkshopItemId(i)];
+      final items = await service.getItems(ids);
+      expect(items.map((i) => i.id), ids);
+      expect(peak, 4);
+    });
+
+    test('items stops asking after a chunk fails', () async {
+      var calls = 0;
+      fake.queryBehavior = (_, _) async {
+        calls++;
+        throw const NetworkException('offline');
+      };
+      await expectLater(
+        service.getItems([for (var i = 1; i <= 500; i++) WorkshopItemId(i)]),
+        throwsA(isA<NetworkException>()),
+      );
+      expect(calls, lessThanOrEqualTo(4));
+    });
+
+    test('items asks for the full description, listings do not', () async {
+      await service.getItems(const [_id]);
+      expect(fake.lastQuery!.includeLongDescription, isTrue);
+      await service.queryItems();
+      expect(fake.lastQuery!.includeLongDescription, isFalse);
+      await service.queryItems(
+        const WorkshopQuery.user(list: WorkshopUserList.published),
+      );
+      expect(fake.lastQuery!.includeLongDescription, isFalse);
+    });
+  });
+
+  group('queryAll', () {
+    late List<int> pages;
+
+    /// Serves [total] items in pages of 50, leaving out [missing].
+    void serve(int total, {Set<int> missing = const {}}) {
+      pages = [];
+      fake.queryBehavior = (q, _) async {
+        pages.add(q.page);
+        final first = (q.page - 1) * 50 + 1;
+        return UgcQueryOutput(
+          items: [
+            for (var i = first; i < first + 50 && i <= total; i++)
+              if (!missing.contains(i)) fakeItem(i),
+          ],
+          totalMatching: total,
+        );
+      };
+    }
+
+    test('walks every page in order and keeps the query', () async {
+      serve(120);
+      final items = await service
+          .queryAll(const WorkshopQuery(searchText: 'x'))
+          .toList();
+      expect(items.map((i) => i.id.value), [for (var i = 1; i <= 120; i++) i]);
+      expect(pages, [1, 2, 3]);
+      expect(fake.lastQuery!.searchText, 'x');
+    });
+
+    test('asks only for the pages it needs', () async {
+      serve(500);
+      expect(await service.queryAll().take(60).length, 60);
+      expect(pages, [1, 2]);
+      serve(500);
+      expect(await service.queryAll().take(50).length, 50);
+      expect(pages, [1]);
+    });
+
+    test('starts at the page of the query', () async {
+      serve(120);
+      expect(await service.queryAll(const WorkshopQuery(page: 3)).length, 20);
+      expect(pages, [3]);
+    });
+
+    test('a page of deleted items does not end the listing', () async {
+      serve(120, missing: {for (var i = 51; i <= 100; i++) i});
+      expect(await service.queryAll().length, 70);
+      expect(pages, [1, 2, 3]);
+    });
+
+    test('skips items repeated because the ranking moved', () async {
+      fake.queryBehavior = (q, _) async => UgcQueryOutput(
+        items: [for (var i = 1; i <= 50; i++) fakeItem((q.page - 1) * 49 + i)],
+        totalMatching: 100,
+      );
+      final ids = await service.queryAll().map((i) => i.id).toList();
+      expect(ids, hasLength(99));
+      expect(ids.toSet(), hasLength(99));
+    });
+
+    test('errors reach the listener', () {
+      fake.queryBehavior = (_, _) async =>
+          throw const NetworkException('offline');
+      expect(service.queryAll(), emitsError(isA<NetworkException>()));
     });
   });
 
@@ -275,14 +387,14 @@ void main() {
     });
 
     test('progress', () {
-      expect(service.downloadProgress(_id), isNull);
+      expect(service.getDownloadProgress(_id), isNull);
       fake.downloads[42] = (downloaded: 50, total: 200);
       fake.states[42] = 1 | 16;
-      final p = service.downloadProgress(_id)!;
+      final p = service.getDownloadProgress(_id)!;
       expect(p.fraction, 0.25);
       expect(p.state.isDownloading, isTrue);
       fake.downloads[42] = (downloaded: 0, total: 0);
-      expect(service.downloadProgress(_id)!.fraction, isNull);
+      expect(service.getDownloadProgress(_id)!.fraction, isNull);
     });
 
     test('watchDownload ends when the download ends', () async {
@@ -417,7 +529,7 @@ void main() {
         service.submit(
           const WorkshopItemId(9),
           const WorkshopItemUpdate(),
-          stallTimeout: const Duration(milliseconds: 200),
+          uploadStallTimeout: const Duration(milliseconds: 200),
         ),
         throwsA(
           isA<NetworkException>().having(
@@ -450,12 +562,12 @@ void main() {
       final r = await service.submit(
         const WorkshopItemId(9),
         const WorkshopItemUpdate(),
-        stallTimeout: const Duration(milliseconds: 200),
+        uploadStallTimeout: const Duration(milliseconds: 200),
       );
       expect(r.id.value, 9);
     });
 
-    test('a null stallTimeout never gives up', () async {
+    test('a null uploadStallTimeout never gives up', () async {
       fake.submitBehavior = (_) async {
         await Future<void>.delayed(const Duration(milliseconds: 250));
         return (result: 1, id: 9, legal: false);
@@ -463,7 +575,7 @@ void main() {
       final r = await service.submit(
         const WorkshopItemId(9),
         const WorkshopItemUpdate(),
-        stallTimeout: null,
+        uploadStallTimeout: null,
       );
       expect(r.id.value, 9);
     });
@@ -475,7 +587,7 @@ void main() {
       await expectLater(
         service.publish(
           const WorkshopItemUpdate(),
-          stallTimeout: const Duration(milliseconds: 150),
+          uploadStallTimeout: const Duration(milliseconds: 150),
         ),
         throwsA(isA<NetworkException>()),
       );
@@ -491,39 +603,32 @@ void main() {
     });
 
     test('limits', () {
-      WorkshopService.validateUpdate(
+      validateWorkshopUpdate(
         WorkshopItemUpdate(title: 'x' * 128, description: 'd' * 8000),
       );
       expect(
-        () => WorkshopService.validateUpdate(
-          WorkshopItemUpdate(description: 'd' * 8001),
-        ),
+        () =>
+            validateWorkshopUpdate(WorkshopItemUpdate(description: 'd' * 8001)),
         throwsArgumentError,
       );
       // 5001 bytes: 2501 two-byte characters.
       expect(
-        () => WorkshopService.validateUpdate(
-          WorkshopItemUpdate(metadata: 'é' * 2501),
-        ),
+        () => validateWorkshopUpdate(WorkshopItemUpdate(metadata: 'é' * 2501)),
         throwsArgumentError,
       );
-      WorkshopService.validateUpdate(WorkshopItemUpdate(metadata: 'é' * 2500));
+      validateWorkshopUpdate(WorkshopItemUpdate(metadata: 'é' * 2500));
       expect(
-        () => WorkshopService.validateUpdate(
-          const WorkshopItemUpdate(tags: ['a,b']),
-        ),
+        () => validateWorkshopUpdate(const WorkshopItemUpdate(tags: ['a,b'])),
         throwsArgumentError,
       );
       expect(
-        () => WorkshopService.validateUpdate(
-          const WorkshopItemUpdate(tags: ['']),
-        ),
+        () => validateWorkshopUpdate(const WorkshopItemUpdate(tags: [''])),
         throwsArgumentError,
       );
     });
 
     test('title length counts characters, not UTF-16 units', () {
-      WorkshopService.validateUpdate(WorkshopItemUpdate(title: '😀' * 128));
+      validateWorkshopUpdate(WorkshopItemUpdate(title: '😀' * 128));
     });
 
     test('delete', () async {
@@ -536,19 +641,20 @@ void main() {
     test('vote, favorite, dependencies, playtime, local management', () async {
       await service.vote(_id, up: true);
       expect(await service.getVote(_id), WorkshopVote.up);
-      await service.favorite(_id, add: false);
+      await service.unfavorite(_id);
       await service.addDependency(_id, const WorkshopItemId(1));
       await service.removeDependency(_id, const WorkshopItemId(1));
       await service.addAppDependency(_id, 570);
       await service.removeAppDependency(_id, 570);
-      expect(await service.appDependencies(_id), [480, 570]);
-      await service.startPlaytime([_id]);
-      await service.stopPlaytime();
-      await service.stopPlaytime(const []);
-      await service.startPlaytime(const []);
-      expect(service.setDisabledLocally([_id], disabled: true), isTrue);
-      expect(service.setLoadOrder([_id]), isTrue);
-      service.suspendDownloads(suspend: true);
+      expect(await service.getAppDependencies(_id), [480, 570]);
+      await service.startPlaytimeTracking([_id]);
+      await service.stopPlaytimeTracking();
+      await service.stopPlaytimeTracking(const []);
+      await service.startPlaytimeTracking(const []);
+      service.setItemsDisabledLocally([_id], disabled: true);
+      service.setSubscriptionsLoadOrder([_id]);
+      service.pauseDownloads();
+      service.resumeDownloads();
       expect(fake.calls, [
         'vote 42 true',
         'favorite 42 false',
@@ -561,7 +667,18 @@ void main() {
         'disable [42] true',
         'order [42]',
         'suspend true',
+        'suspend false',
       ]);
+    });
+
+    test('local changes throw when Steam refuses them', () {
+      fake.localChangeAccepted = false;
+      final refused = throwsA(isA<PlatformOperationException>());
+      expect(
+        () => service.setItemsDisabledLocally([_id], disabled: true),
+        refused,
+      );
+      expect(() => service.setSubscriptionsLoadOrder([_id]), refused);
     });
 
     test('failures map through the same error table', () async {
@@ -600,6 +717,22 @@ void main() {
         WorkshopContentDescriptor.anyMatureContent,
       );
       expect(WorkshopContentDescriptor.fromValue(99), isNull);
+    });
+
+    test('query copyWith changes only what is given', () {
+      const q = WorkshopQuery.user(
+        list: WorkshopUserList.favorited,
+        accountId: 9,
+        requiredTags: ['a'],
+        includeMetadata: true,
+      );
+      final next = q.copyWith(page: 2);
+      expect(next.page, 2);
+      expect(next.userList, WorkshopUserList.favorited);
+      expect(next.userAccountId, 9);
+      expect(next.requiredTags, ['a']);
+      expect(next.includeMetadata, isTrue);
+      expect(q.copyWith().page, 1);
     });
 
     test('user query constructor', () {

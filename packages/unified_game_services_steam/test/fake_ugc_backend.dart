@@ -24,6 +24,7 @@ class FakeUgcBackend implements UgcBackend {
       {};
   final Map<int, ({int downloaded, int total})> downloads = {};
   bool downloadAccepted = true;
+  bool localChangeAccepted = true;
   Error? downloadedItemsError;
   Map<int, WorkshopItem> catalog = {};
   int totalMatching = 0;
@@ -31,6 +32,10 @@ class FakeUgcBackend implements UgcBackend {
   UgcPublishOutcome publishOutcome = (result: 1, id: 100, legal: false);
   void Function(int id)? onRequestDownload;
   WorkshopQuery? lastQuery;
+
+  /// Replaces the default answer of [query].
+  Future<UgcQueryOutput> Function(WorkshopQuery query, List<int>? ids)?
+  queryBehavior;
   List<List<int>> idChunks = [];
   Future<UgcPublishOutcome> Function(void Function(WorkshopUploadProgress))?
   submitBehavior;
@@ -59,6 +64,7 @@ class FakeUgcBackend implements UgcBackend {
   @override
   Future<UgcQueryOutput> query(WorkshopQuery query, {List<int>? ids}) async {
     lastQuery = query;
+    if (queryBehavior case final behavior?) return behavior(query, ids);
     if (ids != null) {
       idChunks.add(ids);
       return UgcQueryOutput(
@@ -171,13 +177,13 @@ class FakeUgcBackend implements UgcBackend {
   @override
   bool setDisabledLocally(List<int> ids, {required bool disabled}) {
     calls.add('disable $ids $disabled');
-    return true;
+    return localChangeAccepted;
   }
 
   @override
   bool setLoadOrder(List<int> ids) {
     calls.add('order $ids');
-    return true;
+    return localChangeAccepted;
   }
 
   @override
