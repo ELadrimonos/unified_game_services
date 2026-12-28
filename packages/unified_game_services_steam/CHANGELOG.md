@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Steam Workshop (`ISteamUGC`)** as Steam-specific extras on `SteamProvider` (every member has `Workshop` in its name; not part of the unified interface):
+  - Browse: `queryWorkshopItems` (all items or a user's lists with `WorkshopQuery.user`; sort, text search, tags, key/value tags, trend window, playtime stats, language, cache), `getWorkshopItems`, pages of 50.
+  - Consume: `subscribeWorkshopItem`, `unsubscribeWorkshopItem`, `downloadWorkshopItem`, `getWorkshopDownloadProgress`, `watchWorkshopDownload`, `getSubscribedWorkshopItems`, `getWorkshopItemState`, `getWorkshopInstallInfo`, `getDownloadedWorkshopItems`, `workshopEvents`.
+  - Publish: `createWorkshopItem`, `submitWorkshopItem`, `publishWorkshopItem` (progress, legal-agreement flag), `deleteWorkshopItem`.
+  - Extended: votes, favorites, item and app dependencies, playtime tracking, `setWorkshopItemsDisabledLocally`, `setWorkshopSubscriptionsLoadOrder`, `suspendWorkshopDownloads`.
+  - Errors: `WorkshopException` (Steam result code) and `NetworkException`. Every timeout is a `NetworkException`, including `downloadWorkshopItem`'s (default 10 minutes, does not cancel Steam's download).
+  - Uploads have no overall timeout (Steam cannot cancel them); `uploadStallTimeout` (default 15 minutes) throws `NetworkException` when stage and byte counters stop changing.
+  - `dispose()` fails pending Workshop calls with `PlatformOperationException` and closes `workshopEvents`, instead of leaving them hanging.
+  - UGC structs are decoded by offset: they are `pack(4)` on Linux, but the `steamworks` bindings read them as `pack(8)`. Verified against Spacewar (480) on Linux x64; macOS and Windows layouts are unverified.
+  - Not covered: Workshop EULA (missing from the `steamworks` bindings).
+- `getUserNames`: display names for any Steam IDs, friends or not (for example the owners of Workshop items).
+- Fix: creating a `SteamProvider` after another one was disposed in the same process now throws a clear `PlatformOperationException` instead of calling into a shut-down Steamworks SDK. The `steamworks` package cannot re-initialize.
+
 ## 0.2.1
 
 - `getCurrentPlayer`, `signIn` and `getFriends` return richer profiles: the 184x184 avatar as PNG (`avatarBytes`), `Level N` as `title`, `presence` mapped from Steam rich presence, and `extra` with `steamId`, `personaState`, `steamLevel`, `nickname`, `gameId`, `lobbyId` and the raw `richPresence` map.

@@ -151,6 +151,15 @@ the global reference; it does not dispose native resources.
   shutdown owner awaits `Future<void> dispose()`; do not also dispose it through
   another owner. Disposal stops the pump, leaves watched lobbies, shuts down
   Steam, and closes events. Do not reuse the disposed instance.
+- Do not dispose a provider and create another in the same process: the
+  Steamworks SDK cannot be initialized twice after shutdown, and the second
+  provider throws `PlatformOperationException`. Keep one provider alive.
+- Workshop (`ISteamUGC`): Steam-specific methods whose names contain
+  `Workshop` (`queryWorkshopItems`, `downloadWorkshopItem`,
+  `publishWorkshopItem`...), reached with `GameServices.provider<SteamProvider>()`.
+  Enable the Workshop and Steam Cloud quota in the Steamworks admin first; test
+  with appId 480. Unsubscribing is deferred until the game exits. Do not call
+  the Workshop from a second isolate.
 - `signOut()` throws `PlatformOperationException`; users switch accounts in
   the Steam client. `isSignedIn()` reports local SDK initialization, not live
   authentication or connectivity. `getCurrentPlayer()` is null before init.
