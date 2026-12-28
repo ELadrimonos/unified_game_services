@@ -6,6 +6,13 @@
 (appId `480`) and lets you exercise achievements, scores, leaderboards and
 friends against the real Steam backend from a menu.
 
+Options 21-26 cover the Steam Workshop: your subscribed items, browse and
+search, subscribe and download with progress, unsubscribe, publish an item from
+a folder (private by default) and delete one of your own. Options 25 and 26
+write to Spacewar's real Workshop, so keep the visibility on `private` and
+delete what you create. Workshop events print as `[workshop] ...` while you
+use the menu.
+
 ```sh
 dart run example/interactive_login.dart
 ```

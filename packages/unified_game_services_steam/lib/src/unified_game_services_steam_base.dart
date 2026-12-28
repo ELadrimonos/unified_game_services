@@ -12,9 +12,15 @@ import 'package:unified_game_services_platform_interface/unified_game_services_p
 import 'avatar_png.dart';
 import 'steam_auth_ticket.dart';
 import 'steam_exceptions.dart';
+import 'user_names.dart';
+import 'workshop/ffi_ugc_backend.dart';
+import 'workshop/ugc_backend.dart';
+import 'workshop/workshop_models.dart';
+import 'workshop/workshop_service.dart';
 
 export 'steam_auth_ticket.dart';
 export 'steam_exceptions.dart';
+export 'workshop/workshop_models.dart';
 
 /// Runs [unregister] once the current dispatch finishes.
 ///
@@ -79,8 +85,10 @@ GameServiceException mapSteamInitError(Object error) => switch (error) {
 ///
 /// **Steam-specific extras** that are not part of the unified interface:
 /// [clearAchievement], [resetAllStats], [getSteamId64], [getWebApiAuthTicket]
-/// and [cancelAuthTicket]. Reach them with
-/// `GameServices.provider<SteamProvider>()`.
+/// and [cancelAuthTicket], plus the whole Steam Workshop (`ISteamUGC`) API:
+/// every member whose name contains `Workshop`, for example
+/// [queryWorkshopItems], [downloadWorkshopItem] and [publishWorkshopItem].
+/// Reach them with `GameServices.provider<SteamProvider>()`.
 class SteamProvider extends UnifiedGameServicesPlatform {
   @override
   String get providerId => 'steam';
@@ -116,7 +124,18 @@ class SteamProvider extends UnifiedGameServicesPlatform {
   /// Friend flag `k_EFriendFlagImmediate` — the player's regular friends.
   static const int _friendFlagImmediate = 0x04;
 
+  /// Set once `SteamAPI_Shutdown` has run in this process. The `steamworks`
+  /// package cannot re-initialize after that (its singletons are never
+  /// reset), so a later provider must fail clearly instead of calling into a
+  /// shut-down SDK.
+  static bool _apiShutDown = false;
+
+  /// Test hook: pretends the SDK was shut down earlier in this process.
+  @visibleForTesting
+  static set debugApiShutDown(bool value) => _apiShutDown = value;
+
   sw.SteamClient? _client;
+  WorkshopService? _workshopService;
   Timer? _pump;
   final StreamController<GameServiceEvent> _events =
       StreamController<GameServiceEvent>.broadcast();
@@ -143,6 +162,13 @@ class SteamProvider extends UnifiedGameServicesPlatform {
   sw.SteamClient _ensureInit() {
     final existing = _client;
     if (existing != null) return existing;
+    if (_apiShutDown) {
+      throw const PlatformOperationException(
+        'Steam cannot be initialized again after dispose() in the same '
+        'process: the Steamworks SDK was shut down. Keep one SteamProvider '
+        'for the lifetime of the app.',
+      );
+    }
     try {
       sw.SteamClient.init(appId: appId);
     } catch (e) {
@@ -162,6 +188,10 @@ class SteamProvider extends UnifiedGameServicesPlatform {
   /// Stops the callback pump, shuts the Steam API down and releases the events
   /// stream.
   ///
+  /// Workshop calls still pending (a download, an upload, a query) fail with
+  /// [PlatformOperationException] instead of hanging, and [workshopEvents]
+  /// completes.
+  ///
   /// Calling [sw.SteamApi.shutdown] (`SteamAPI_Shutdown`) is what frees Steam's
   /// internal resources; skipping it makes Steam log teardown warnings such as
   /// "Trying to close low level socket support, but we still have sockets
@@ -170,6 +200,8 @@ class SteamProvider extends UnifiedGameServicesPlatform {
   Future<void> dispose() async {
     _pump?.cancel();
     _pump = null;
+    _workshopService?.backend.dispose();
+    _workshopService = null;
     // Leave explicitly so other members see the player go (and ownership
     // migrate) right away instead of after Steam notices the process is gone.
     final client = _client;
@@ -185,6 +217,7 @@ class SteamProvider extends UnifiedGameServicesPlatform {
     if (_client != null) {
       sw.SteamApi.shutdown();
       _client = null;
+      _apiShutDown = true;
     }
     await _events.close();
   }
@@ -850,6 +883,31 @@ class SteamProvider extends UnifiedGameServicesPlatform {
       if (pending.isEmpty) break;
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
+  }
+
+  // ─── User names (Steam-specific, NOT part of the unified interface) ─────────
+
+  /// Returns the display names of [steamIds] (64-bit Steam IDs), including
+  /// users who are not friends, such as [WorkshopItem.ownerSteamId].
+  ///
+  /// Names Steam already knows come back at once; the rest are requested and
+  /// awaited up to [timeout]. Users still unknown by then are left out of the
+  /// map. Steam-specific: not part of the unified interface, reach it with
+  /// `GameServices.provider<SteamProvider>()`.
+  Future<Map<int, String>> getUserNames(
+    Iterable<int> steamIds, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final client = _ensureInit();
+    final friends = client.steamFriends;
+    return resolveUserNames(
+      steamIds,
+      read: (id) => friends.getFriendPersonaName(id).toDartString(),
+      request: (id) => friends.requestUserInformation(id, true),
+      // The SDK must not be touched after dispose().
+      isCancelled: () => !identical(_client, client),
+      timeout: timeout,
+    );
   }
 
   // ─── Game names (Steam-specific, NOT part of the unified interface) ─────────
@@ -1622,6 +1680,235 @@ class SteamProvider extends UnifiedGameServicesPlatform {
       calloc.free(ptr);
     }
   }
+
+  // ─── Steam Workshop (ISteamUGC) ──────────────────────────────────────────
+  //
+  // Steam-specific extras, not part of the unified interface. Local reads are
+  // synchronous; everything that talks to Steam returns a Future. Workshop
+  // failures throw [WorkshopException] (Steam result code) or
+  // [NetworkException] (no connection, timeout, service unavailable).
+  // Handlers register on first use, so events that happen before the first
+  // Workshop call are not delivered.
+
+  WorkshopService get _workshop =>
+      _workshopService ??= WorkshopService(FfiUgcBackend(_ensureInit()));
+
+  /// Test hook: replaces the Steamworks backend of the Workshop API.
+  @visibleForTesting
+  void debugUseWorkshopBackend(UgcBackend backend) {
+    _workshopService = WorkshopService(backend);
+  }
+
+  /// Events from the Workshop: installs, finished downloads, and external
+  /// (un)subscriptions. Reading this initializes the SDK.
+  Stream<WorkshopEvent> get workshopEvents => _workshop.events;
+
+  /// Ids of the items the player is subscribed to.
+  ///
+  /// Local and synchronous; items are not necessarily installed yet. Locally
+  /// disabled items are left out unless [includeLocallyDisabled] is set.
+  List<WorkshopItemId> getSubscribedWorkshopItems({
+    bool includeLocallyDisabled = false,
+  }) => _workshop.subscribed(includeLocallyDisabled: includeLocallyDisabled);
+
+  /// Local state of [id] (subscribed, installed, downloading...). Synchronous.
+  WorkshopItemState getWorkshopItemState(WorkshopItemId id) =>
+      _workshop.state(id);
+
+  /// Where [id] is installed, or `null` when it is not.
+  ///
+  /// Steam counts every call as the player "using" the item, so do not call
+  /// this in a loop just to list items; use [getSubscribedWorkshopItems].
+  WorkshopInstallInfo? getWorkshopInstallInfo(WorkshopItemId id) =>
+      _workshop.installInfo(id);
+
+  /// Ids of the items Steam has downloaded for this app.
+  ///
+  /// Throws a [PlatformOperationException] when the `steam_api` library
+  /// shipped with the app predates Steamworks SDK 1.64, which added this
+  /// function.
+  List<WorkshopItemId> getDownloadedWorkshopItems() => _workshop.downloaded();
+
+  /// Runs a Workshop query and returns one page of 50 items.
+  ///
+  /// Use [WorkshopQuery.user] for a player's own lists (published,
+  /// favorited, subscribed...). Works without the item being subscribed.
+  Future<WorkshopPage> queryWorkshopItems([
+    WorkshopQuery query = const WorkshopQuery(),
+  ]) => _workshop.query(query);
+
+  /// Fetches the details of [ids], in the same order.
+  ///
+  /// Ids Steam does not know (deleted or of another app) are left out.
+  /// [query] controls which extras (metadata, previews...) are fetched; its
+  /// paging and filter fields are ignored.
+  Future<List<WorkshopItem>> getWorkshopItems(
+    List<WorkshopItemId> ids, {
+    WorkshopQuery query = const WorkshopQuery(),
+  }) => _workshop.items(ids, query: query);
+
+  /// Subscribes the player to [id]. Steam starts downloading it; wait for it
+  /// with [downloadWorkshopItem] or [workshopEvents].
+  Future<void> subscribeWorkshopItem(WorkshopItemId id) =>
+      _workshop.subscribe(id);
+
+  /// Unsubscribes the player from [id].
+  ///
+  /// Steam removes the files only when the game exits, so the item can still
+  /// report as installed afterwards.
+  Future<void> unsubscribeWorkshopItem(WorkshopItemId id) =>
+      _workshop.unsubscribe(id);
+
+  /// Downloads or updates [id] and completes with its install info once the
+  /// files are on disk. Completes at once if it is already installed and
+  /// current. The player does not have to be subscribed: Steam then keeps the
+  /// files as a temporary cache.
+  ///
+  /// Throws [NetworkException] after [timeout] (`null` waits forever). The
+  /// timeout does not cancel anything: Steam keeps downloading in the
+  /// background. Fails with [PlatformOperationException] if the provider is
+  /// disposed while waiting.
+  Future<WorkshopInstallInfo> downloadWorkshopItem(
+    WorkshopItemId id, {
+    bool highPriority = true,
+    Duration? timeout = const Duration(minutes: 10),
+  }) => _workshop.download(id, highPriority: highPriority, timeout: timeout);
+
+  /// Current download progress of [id], or `null` when nothing is downloading.
+  WorkshopDownloadProgress? getWorkshopDownloadProgress(WorkshopItemId id) =>
+      _workshop.downloadProgress(id);
+
+  /// Emits progress of [id] every [interval] until the download ends.
+  Stream<WorkshopDownloadProgress> watchWorkshopDownload(
+    WorkshopItemId id, {
+    Duration interval = const Duration(milliseconds: 500),
+  }) => _workshop.watchDownload(id, interval: interval);
+
+  /// Creates an empty Workshop item owned by the player. It starts private.
+  ///
+  /// Fill it with [submitWorkshopItem], or use [publishWorkshopItem] to do
+  /// both. The Workshop must be enabled for the app in the Steamworks admin.
+  Future<WorkshopPublishResult> createWorkshopItem({
+    WorkshopFileType type = WorkshopFileType.community,
+  }) => _workshop.create(type: type);
+
+  /// Uploads [update] to the item [id].
+  ///
+  /// Only the fields you set change. Uploads cannot be cancelled, so there is
+  /// no overall timeout; follow them with [onProgress] (exceptions it throws
+  /// are ignored). If neither the stage nor the byte counters change for
+  /// [uploadStallTimeout] (`null` disables the check) this throws
+  /// [NetworkException]; Steam may still finish the upload, so check the item
+  /// before retrying. Throws [ArgumentError] before any call when a Steam
+  /// limit is broken (title 128 characters, description 8000, metadata 5000
+  /// bytes). Fails with [PlatformOperationException] if the provider is
+  /// disposed during the upload.
+  Future<WorkshopPublishResult> submitWorkshopItem(
+    WorkshopItemId id,
+    WorkshopItemUpdate update, {
+    String? changeNote,
+    void Function(WorkshopUploadProgress progress)? onProgress,
+    Duration? uploadStallTimeout = const Duration(minutes: 15),
+  }) => _workshop.submit(
+    id,
+    update,
+    changeNote: changeNote,
+    onProgress: onProgress,
+    stallTimeout: uploadStallTimeout,
+  );
+
+  /// Creates an item and uploads [update] in one call.
+  ///
+  /// If the upload fails the empty item stays on the Workshop; [onCreated]
+  /// receives its id as soon as it exists so you can retry with
+  /// [submitWorkshopItem] or remove it with [deleteWorkshopItem].
+  /// [WorkshopPublishResult.needsLegalAgreement] means the item stays hidden
+  /// until the author accepts the Workshop legal agreement. See
+  /// [submitWorkshopItem] for [onProgress] and [uploadStallTimeout].
+  Future<WorkshopPublishResult> publishWorkshopItem(
+    WorkshopItemUpdate update, {
+    WorkshopFileType type = WorkshopFileType.community,
+    String? changeNote,
+    void Function(WorkshopUploadProgress progress)? onProgress,
+    void Function(WorkshopItemId id)? onCreated,
+    Duration? uploadStallTimeout = const Duration(minutes: 15),
+  }) => _workshop.publish(
+    update,
+    type: type,
+    changeNote: changeNote,
+    onProgress: onProgress,
+    onCreated: onCreated,
+    stallTimeout: uploadStallTimeout,
+  );
+
+  /// Deletes the player's item [id] from the Workshop. Irreversible.
+  Future<void> deleteWorkshopItem(WorkshopItemId id) => _workshop.delete(id);
+
+  /// Votes [id] up or down for the player.
+  Future<void> voteWorkshopItem(WorkshopItemId id, {required bool up}) =>
+      _workshop.vote(id, up: up);
+
+  /// The player's vote on [id].
+  Future<WorkshopVote> getWorkshopItemVote(WorkshopItemId id) =>
+      _workshop.getVote(id);
+
+  /// Adds [id] to the player's Workshop favorites.
+  Future<void> favoriteWorkshopItem(WorkshopItemId id) =>
+      _workshop.favorite(id, add: true);
+
+  /// Removes [id] from the player's Workshop favorites.
+  Future<void> unfavoriteWorkshopItem(WorkshopItemId id) =>
+      _workshop.favorite(id, add: false);
+
+  /// Makes the item [parent] require the item [child].
+  Future<void> addWorkshopDependency(
+    WorkshopItemId parent,
+    WorkshopItemId child,
+  ) => _workshop.addDependency(parent, child);
+
+  /// Removes the requirement of [parent] on [child].
+  Future<void> removeWorkshopDependency(
+    WorkshopItemId parent,
+    WorkshopItemId child,
+  ) => _workshop.removeDependency(parent, child);
+
+  /// Makes [id] require the app [appId] (DLC or a base game).
+  Future<void> addWorkshopAppDependency(WorkshopItemId id, int appId) =>
+      _workshop.addAppDependency(id, appId);
+
+  /// Removes the requirement of [id] on the app [appId].
+  Future<void> removeWorkshopAppDependency(WorkshopItemId id, int appId) =>
+      _workshop.removeAppDependency(id, appId);
+
+  /// App ids that [id] requires.
+  Future<List<int>> getWorkshopAppDependencies(WorkshopItemId id) =>
+      _workshop.appDependencies(id);
+
+  /// Starts recording playtime for [ids], which feeds the playtime sort
+  /// orders. Stop it with [stopWorkshopPlaytimeTracking]; Steam also stops
+  /// it when the game exits.
+  Future<void> startWorkshopPlaytimeTracking(List<WorkshopItemId> ids) =>
+      _workshop.startPlaytime(ids);
+
+  /// Stops playtime recording for [ids], or for every item when omitted.
+  Future<void> stopWorkshopPlaytimeTracking([List<WorkshopItemId>? ids]) =>
+      _workshop.stopPlaytime(ids);
+
+  /// Disables or enables [ids] on this machine without unsubscribing.
+  /// Returns `false` when Steam refused.
+  bool setWorkshopItemsDisabledLocally(
+    List<WorkshopItemId> ids, {
+    required bool disabled,
+  }) => _workshop.setDisabledLocally(ids, disabled: disabled);
+
+  /// Sets the order in which the subscribed items load. Returns `false` when
+  /// Steam refused.
+  bool setWorkshopSubscriptionsLoadOrder(List<WorkshopItemId> ids) =>
+      _workshop.setLoadOrder(ids);
+
+  /// Pauses (`true`) or resumes all Workshop downloads.
+  void suspendWorkshopDownloads({required bool suspend}) =>
+      _workshop.suspendDownloads(suspend: suspend);
 
   /// Bridges a Steam async call to a [Future], mapping the result struct with
   /// [onOk]. Completes with an error if Steam reports the call failed.
