@@ -182,9 +182,12 @@ card counts the accounts in the party. With the real facade and client and a
 simulated lobby provider, `advertiseLobby` moved the host from 1 to 2 of 4 when
 a member joined and back when they left, as echoed by Discord.
 
-Still open: the button shown with `party.privacy: 1`, the length of a real
-PlayFab token, a real PlayFab or Steam lobby through `advertiseLobby`, the
-Flatpak and Snap socket paths, closed-game launch on macOS and through Steam,
+With a real PlayFab title, `advertiseLobby` followed a second player joining and
+leaving. The join token was 108 characters long, within Discord's 128. How fast
+the host sees a change depends on the provider's polling.
+
+Still open: the button shown with `party.privacy: 1`, a real Steam lobby through
+`advertiseLobby`, the Flatpak and Snap socket paths, closed-game launch on macOS and through Steam,
 and Windows on x64.
 
 ## Tests
