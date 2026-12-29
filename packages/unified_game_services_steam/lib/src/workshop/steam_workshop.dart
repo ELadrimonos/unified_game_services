@@ -15,8 +15,9 @@ import 'workshop_validation.dart';
 ///
 /// Failures throw [WorkshopException] (Steam result code), [NetworkException]
 /// (no connection, timeout, service unavailable) or
-/// [PlatformOperationException] (Steam refused the request). Every member
-/// throws [PlatformOperationException] once the provider is disposed.
+/// [PlatformOperationException] (Steam refused the request). Once the provider
+/// is disposed, calls that need Steam throw [PlatformOperationException], and
+/// [watchDownload] ends without an error.
 class SteamWorkshop {
   /// Creates the Workshop API over [backend]. Use `SteamProvider.workshop`.
   @internal

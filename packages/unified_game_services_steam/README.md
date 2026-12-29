@@ -16,9 +16,13 @@ dependency.
 | cloudSave | `ISteamRemoteStorage` |
 | friends | `ISteamFriends` |
 | presence | `ISteamFriends` rich presence |
+| identityTokens | `ISteamUser` Web API auth ticket |
+| lobbies | `ISteamMatchmaking` |
+| invitations | `ISteamMatchmaking` lobby invites and "Join game" |
 
-Steam-specific extras beyond these capabilities: the Workshop (`ISteamUGC`),
-Web API auth tickets and more; see below.
+Steam-specific extras beyond these capabilities: the
+[Workshop](#steam-workshop) (`ISteamUGC`), Web API auth tickets, user and game
+names and more; see [Steam-specific API](#steam-specific-api).
 
 ## Platform support — desktop only
 
@@ -69,6 +73,20 @@ In an IDE, set the run config's **working directory** and add the
 Also: the **Steam client** must be running and logged in (the signed-in user is
 the identity — Steam has no username/password login).
 
+### Steamworks SDK version
+
+The bindings in `steamworks` 0.4.10 target Steamworks SDK **1.64**. Use the native
+library from that version, in development and in the build you ship:
+
+- **1.65** removed interfaces the bindings need, so sign-in fails.
+- **Older versions** lack `GetDownloadedItems`, which 1.64 added, so
+  `workshop.getDownloadedItems()` throws `PlatformOperationException`.
+
+The libraries that `setup` copies from `steamworks` 0.4.10 include that function on
+Windows, macOS and Linux. If you still get the exception, the loader is finding an
+older copy, for example one left in `/usr/local/lib`. Replace it by running `setup`
+again, or with the library from SDK 1.64, downloaded from the Steamworks site.
+
 ### Production
 
 For a shipped build, distribute the native lib with your app (next to the
@@ -86,7 +104,7 @@ out of the local pub cache and ships it under your own Steamworks agreement.
 
 The published `steamworks` ships **Windows** bindings; the same Dart bindings
 also work on macOS/Linux for the core API. If you hit ABI issues, regenerate
-per-platform bindings with [`tool/README.md`](tool/README.md) and a
+per-platform bindings from SDK 1.64 with [`tool/README.md`](tool/README.md) and a
 `dependency_overrides` entry.
 
 ## Install
@@ -137,6 +155,30 @@ try {
 }
 ```
 
+### One provider per process
+
+Keep one `SteamProvider` for the lifetime of the app. The `steamworks` package
+cannot initialize again after a shutdown: once a provider that initialized Steam is
+disposed, `signIn()` on a new one in the same process throws
+`PlatformOperationException`, and so does any other call that needs Steam.
+
+### Lobbies, invitations and identity tokens
+
+These are part of the unified API, so call them through the facade:
+
+- **Lobbies** — `createLobby`, `joinLobby`, `leaveLobby`, `getLobby`,
+  `findLobbies`, `updateLobby` and `setMemberData`. `findLobbies` returns only
+  public lobbies, and only the owner can call `updateLobby`.
+- **Invitations** — `sendInvitation(lobby, userId)` invites a Steam user. Incoming
+  invites and "Join game" clicks arrive as `InvitationReceivedEvent` and
+  `JoinRequestedEvent`.
+- **Identity token** — `getIdentityToken()` returns a Web API auth ticket as hex.
+  It is cancelled after 2 minutes, so verify it right away. Use
+  `getWebApiAuthTicket()` to control its lifetime.
+
+See [Lobbies and parties](https://pub.dev/packages/unified_game_services#lobbies-and-parties)
+in the facade README for examples.
+
 ### Steam-specific API
 
 Beyond the unified API (reach via
@@ -149,6 +191,27 @@ Beyond the unified API (reach via
 - `getWebApiAuthTicket({identity})` → `SteamAuthTicket` — request a Web API
   auth ticket for server-side account linking (see below).
 - `cancelAuthTicket(handle)` — release a ticket once your backend consumed it.
+- `getUserNames(steamIds)` and `getGameName(appId)` — names for Steam IDs and app
+  ids (see below).
+- `workshop` — the [Steam Workshop](#steam-workshop).
+
+### User and game names
+
+`getUserNames` returns the display names of any Steam IDs, friends or not. IDs that
+do not resolve within `timeout` (5 seconds by default) are missing from the map:
+
+```dart
+final steam = GameServices.provider<SteamProvider>()!;
+final page = await steam.workshop.queryItems();
+final names = await steam.getUserNames(page.items.map((i) => i.ownerSteamId));
+for (final item in page.items) {
+  print('${item.title} by ${names[item.ownerSteamId] ?? 'unknown'}');
+}
+```
+
+`getGameName` returns the store name of an app id, such as `extra['gameId']` in a
+friend's profile, or `null` when it cannot be resolved. It calls the public Steam
+Store API over HTTPS and caches the result.
 
 ### Link a Steam account to your own backend ("Steam OAuth")
 
@@ -185,103 +248,226 @@ the recommended path for "log in / link with Steam" against your own service.
 
 ### Steam Workshop
 
-The whole `ISteamUGC` Workshop API is available through
-`SteamProvider.workshop` (a `SteamWorkshop`). It is not part of the unified
-interface, because no other provider has an equivalent. Local reads are
-synchronous; anything that talks to Steam returns a `Future`.
+`SteamProvider.workshop` (a `SteamWorkshop`) wraps Steam's `ISteamUGC` API:
+browse, subscribe, download and publish. It is specific to Steam and not part of
+the unified interface. The Workshop API and `getUserNames` were added after
+0.2.1; see the [changelog](CHANGELOG.md).
+
+Local reads are synchronous; anything that talks to Steam returns a `Future`.
+The examples below use this variable:
 
 ```dart
-final steam = GameServices.provider<SteamProvider>()!;
-await steam.signIn();
+final workshop = GameServices.provider<SteamProvider>()!.workshop;
+```
 
-// Browse (50 items per page, pages start at 1).
-final page = await steam.workshop.queryItems(
-  const WorkshopQuery(sort: WorkshopSort.rankedByTrend, trendDays: 7),
-);
+#### Requirements
+
+- Enable the Workshop for your app in the Steamworks admin, set its visibility,
+  and set a Steam Cloud quota (preview images are stored there).
+- Use the native library from [SDK 1.64](#steamworks-sdk-version).
+- Run the Steam client. The first read of `workshop` initializes Steam, so it
+  throws like `signIn()` when Steam is not available.
+- Test with Spacewar (appId 480), whose Workshop is enabled.
+
+#### Browse
+
+`queryItems` returns one page of 50 items; pages start at 1.
+
+```dart
+const query = WorkshopQuery(sort: WorkshopSort.rankedByTrend, trendDays: 7);
+final page = await workshop.queryItems(query);
 print('${page.totalMatching} items, more: ${page.hasMore}');
 
-// Or walk the pages; the next one is requested only when needed.
-await for (final item in steam.workshop.queryAll().take(120)) {
+final second = await workshop.queryItems(query.copyWith(page: 2));
+```
+
+`queryAll` streams the items of every page and requests each page only when it is
+needed:
+
+```dart
+await for (final item in workshop.queryAll().take(120)) {
   print(item.title);
-}
-
-// Subscribe and wait until the files are on disk.
-final item = page.items.first;
-await steam.workshop.subscribe(item.id);
-final install = await steam.workshop.download(item.id);
-print(install.folder); // .../steamapps/workshop/content/<appId>/<id>
-
-// What the player already has (local, synchronous).
-for (final id in steam.workshop.getSubscribedItems()) {
-  if (steam.workshop.getItemState(id).isReadyToUse) { /* load it */ }
-}
-
-// Publish a private item and follow the upload.
-final result = await steam.workshop.publish(
-  WorkshopItemUpdate(
-    title: 'My level',
-    visibility: WorkshopVisibility.private,
-    contentFolder: '/path/to/level',
-    previewFile: '/path/to/preview.png',
-    tags: const ['level'],
-  ),
-  onProgress: (p) => print('${p.stage} ${p.fraction}'),
-);
-if (result.needsLegalAgreement) {
-  // The item stays hidden until the author accepts the Workshop agreement.
-  print(result.legalAgreementUri); // steam://url/CommunityFilePage/<id>
 }
 ```
 
-Also available on `steam.workshop`: `getItems`, user lists
-(`WorkshopQuery.user`), `unsubscribe`, `watchDownload`, `events`, `submit`,
-`delete`, votes, favorites, item and app dependencies, playtime tracking,
-`setItemsDisabledLocally`, `setSubscriptionsLoadOrder`, `pauseDownloads` and
-`resumeDownloads`.
+`WorkshopQuery.user` reads one of a user's lists, the player's own by default. For
+another user pass `accountId`, the low 32 bits of their SteamID64:
 
-Things to know:
+```dart
+final favorites = await workshop.queryItems(
+  const WorkshopQuery.user(list: WorkshopUserList.favorited),
+);
+```
 
-- **Requirements.** Enable the Workshop for the app in the Steamworks admin,
-  set the Steam Cloud quota (preview images live there) and the Workshop
-  visibility. Test with Spacewar (appId 480). Items stay hidden until their
-  author accepts the Workshop legal agreement.
-- **Descriptions.** Listings return only the beginning of each description. Pass
-  `includeLongDescription: true`, or use `getItems`, for the full text.
-- **Unsubscribing is deferred.** Steam removes the files when the game exits,
-  so an unsubscribed item can still report as installed.
-- **Errors.** A Steam result code becomes `WorkshopException` (with `eresult`);
-  no connection, timeout and service-unavailable become `NetworkException`.
-  A request Steam refuses outright throws `PlatformOperationException`. Calls that talk to Steam time out after 30 s with `NetworkException`.
-  `download` waits up to 10 minutes by default (`timeout:`, `null`
-  waits forever) and also throws `NetworkException`; the timeout does not
-  cancel anything, Steam keeps downloading.
-- **Uploads** cannot be cancelled, so there is no overall timeout. Instead
-  `submit` and `publish` throw `NetworkException` when
-  nothing changes for `uploadStallTimeout` (15 minutes by default, `null`
-  disables it); Steam may still finish the upload, so check the item before
-  retrying. Exceptions thrown by `onProgress` are ignored. If
-  `publish` fails after the item was created, the empty item
-  remains: use `onCreated` to get its id and retry with `submit` or
-  remove it.
-- **`dispose()`** fails every pending Workshop call with
-  `PlatformOperationException` and closes `workshop.events`. A
-  `SteamWorkshop` you kept throws the same exception afterwards. An upload
-  already handed to the Steam client may still complete there.
-- **Struct layouts.** `ISteamUGC` structs are `pack(4)` on Linux and
-  macOS, but the `steamworks` bindings read them as `pack(8)`, so this package
-  decodes them by offset. Windows does use `pack(8)`. Verified on Linux x64,
-  macOS arm64 and Windows (x64 build).
-- **One isolate** owns Steam and its callbacks; do not call the Workshop API
-  from another isolate.
-- The Workshop EULA calls are not wrapped: the bundled `steamworks` bindings
-  do not expose them.
-- Without the Steam client running, nothing works: initialization fails.
+`getItems` fetches items by id. It sends up to 4 requests of 50 ids in parallel,
+keeps the order of the ids and leaves out the ones Steam does not know:
+
+```dart
+final items = await workshop.getItems([WorkshopItemId.parse('123456789')]);
+```
+
+- Listings return only the beginning of each description. Pass
+  `includeLongDescription: true` for the full text. `getItems` returns it in full
+  by default; if you give it your own `query`, set the flag there too.
+- `WorkshopQuery.copyWith` cannot reset a field to `null`; build a new query for
+  that.
+- Items carry their author as `ownerSteamId`. Use
+  [`getUserNames`](#user-and-game-names) to show a name.
+
+#### Subscribe and download
+
+`download` completes when the files are on disk:
+
+```dart
+Future<void> install(WorkshopItemId id) async {
+  await workshop.subscribe(id);
+  workshop.watchDownload(id).listen((p) => print(p.fraction));
+  final info = await workshop.download(id);
+  print(info.folder); // .../steamapps/workshop/content/<appId>/<id>
+}
+```
+
+`download` waits up to 10 minutes by default (`timeout: null` waits forever). The
+timeout does not cancel anything: Steam keeps downloading.
+
+At startup, load what the player already has:
+
+```dart
+for (final id in workshop.getSubscribedItems()) {
+  if (workshop.getItemState(id).isReadyToUse) {
+    print(workshop.getInstallInfo(id)?.folder);
+  }
+}
+```
+
+`unsubscribe` is deferred: Steam deletes the files when the game exits, so the
+item can still report as installed until then.
+
+#### Publish
+
+`publish` creates an item and uploads its content. To update an existing item, call
+`submit` with its id; only the fields you set change.
+
+```dart
+WorkshopItemId? created;
+try {
+  final result = await workshop.publish(
+    const WorkshopItemUpdate(
+      title: 'My level',
+      visibility: WorkshopVisibility.private,
+      contentFolder: '/path/to/level',
+      previewFile: '/path/to/preview.png',
+      tags: ['level'],
+    ),
+    onCreated: (id) => created = id,
+    onProgress: (p) => print('${p.stage} ${p.fraction}'),
+  );
+  if (result.needsLegalAgreement) {
+    // The item stays hidden until the author accepts the Workshop agreement.
+    print(result.legalAgreementUri);
+  }
+} catch (e) {
+  // The empty item remains if the upload failed: retry with `submit`, or
+  // remove it with `delete`.
+  print('Upload failed for ${created?.value}: $e');
+}
+```
+
+- If `publish` fails after creating the item, an empty item remains. Keep the id
+  from `onCreated`. A missing `contentFolder` or `previewFile` is one such failure:
+  paths are checked after the item is created.
+- Steam cannot cancel an upload, so there is no overall timeout. `submit` and
+  `publish` throw `NetworkException` when nothing changes for
+  `uploadStallTimeout` (15 minutes by default, `null` disables it). Steam may still
+  finish the upload, so check the item before retrying.
+- Exceptions thrown by `onProgress` are ignored.
+
+#### Events
+
+`workshop.events` is separate from the unified `events` stream. Its handlers
+register the first time `workshop` is read; earlier events are not delivered.
+
+```dart
+workshop.events.listen((event) {
+  switch (event) {
+    case WorkshopItemInstalled(:final id):
+      print('installed or updated: ${id.value}');
+    case WorkshopDownloadFinished(:final id, :final success):
+      print('download of ${id.value} finished, ok: $success');
+    case WorkshopItemSubscribed(:final id):
+      print('subscribed: ${id.value}');
+    case WorkshopItemUnsubscribed(:final id):
+      print('unsubscribed: ${id.value}');
+    case WorkshopSubscriptionsChanged():
+      print(workshop.getSubscribedItems());
+  }
+});
+```
+
+#### Errors
+
+| Exception | When |
+|-----------|------|
+| `WorkshopException` | Steam answered with an error code: see `eresult`, `isNotFound`, `isAccessDenied` and `isLimitExceeded`. |
+| `NetworkException` | No connection, service unavailable, or a timeout: 30 s for most calls, `timeout` for `download`, `uploadStallTimeout` for uploads. |
+| `PlatformOperationException` | Steam refused the request, the provider was disposed, or the native library is too old. |
+| `ArgumentError` | An update breaks a Steam limit (title 128 characters, description 8000, metadata 5000 bytes), has an invalid tag, or points to a missing file. |
+
+`WorkshopException` extends `PlatformOperationException`, so catch it first:
+
+```dart
+Future<void> subscribeTo(WorkshopItemId id) async {
+  try {
+    await workshop.subscribe(id);
+  } on WorkshopException catch (e) {
+    print(e.isNotFound ? 'The item is gone.' : 'Steam error ${e.eresult}');
+  } on NetworkException {
+    print('Steam is not reachable.');
+  } on PlatformOperationException catch (e) {
+    print(e.message);
+  }
+}
+```
+
+#### Other methods
+
+| Methods | Purpose |
+|---------|---------|
+| `create`, `submit`, `delete` | Create an empty item, update an item, delete it for good. |
+| `getDownloadProgress` | One progress snapshot, or `null` when nothing is downloading. |
+| `getDownloadedItems` | Items Steam has downloaded for this app. Needs SDK 1.64. |
+| `vote`, `getVote` | Vote an item up or down, read the player's vote. |
+| `favorite`, `unfavorite` | Manage the player's favorites. |
+| `addDependency`, `removeDependency` | Make an item require another item. |
+| `addAppDependency`, `removeAppDependency`, `getAppDependencies` | Make an item require an app or DLC. |
+| `startPlaytimeTracking`, `stopPlaytimeTracking` | Record playtime, which feeds the playtime sort orders. |
+| `setItemsDisabledLocally`, `setSubscriptionsLoadOrder` | Manage subscribed items on this machine. |
+| `pauseDownloads`, `resumeDownloads` | Pause every Workshop download until resumed or the game exits. |
+
+#### Limitations
+
+- **Dispose.** `dispose()` fails pending Workshop calls with
+  `PlatformOperationException` and closes `events`. A `SteamWorkshop` you kept
+  throws the same exception afterwards. An upload already handed to the Steam
+  client may still complete there.
+- **Isolates.** Use the Workshop from the isolate that owns the provider.
+- **Web.** `workshop` throws `UnsupportedError`, like the rest of the provider.
+- **Workshop EULA.** Not covered: the `steamworks` bindings do not expose those
+  calls.
+- **Struct layouts.** `ISteamUGC` structs are `pack(4)` on Linux and macOS, but the
+  `steamworks` bindings read them as `pack(8)`, so this package decodes them by
+  offset.
+- **Tested platforms.** The full live check
+  ([`example/workshop_live.dart`](example/workshop_live.dart) with `--publish`)
+  passed on macOS arm64 and on Windows (x64 build, emulated on ARM64). Linux x64
+  passed on an earlier revision, before the API was grouped in `workshop`, and has
+  not been re-run since.
 
 ## Agent skills
 
 - [Steam setup](skills/unified-game-services-steam-setup/SKILL.md) — a
-  self-contained guide for agents configuring the 0.2.0 facade, native runtime,
-  app ID, lifecycle, security, and real-runtime verification.
+  self-contained guide for agents configuring the facade, native runtime, app ID,
+  lifecycle, security, and real-runtime verification.
 
 The package-root `skills/` directory is distributed automatically with the Dart
 package; no separate skill publishing step is required.

@@ -55,7 +55,9 @@ GameServiceException mapSteamInitError(Object error) => switch (error) {
 ///
 /// Advertises [GameCapability.achievements], [GameCapability.leaderboards],
 /// [GameCapability.stats], [GameCapability.cloudSave],
-/// [GameCapability.friends] and [GameCapability.presence].
+/// [GameCapability.friends], [GameCapability.presence],
+/// [GameCapability.identityTokens], [GameCapability.lobbies] and
+/// [GameCapability.invitations].
 ///
 /// **Availability.** Desktop only (Windows, macOS, Linux). The constructor
 /// throws [UnsupportedError] on Android and iOS. On web the package exports a
@@ -84,10 +86,9 @@ GameServiceException mapSteamInitError(Object error) => switch (error) {
 /// no direct incremental achievement API, so [incrementAchievement] throws.
 ///
 /// **Steam-specific extras** that are not part of the unified interface:
-/// [clearAchievement], [resetAllStats], [getSteamId64], [getWebApiAuthTicket]
-/// and [cancelAuthTicket], plus the whole Steam Workshop (`ISteamUGC`) API:
-/// every member whose name contains `Workshop`, for example
-/// [queryWorkshopItems], [downloadWorkshopItem] and [publishWorkshopItem].
+/// [clearAchievement], [resetAllStats], [getSteamId64], [getWebApiAuthTicket],
+/// [cancelAuthTicket], [getUserNames] and [getGameName], plus the Steam
+/// Workshop (`ISteamUGC`) API in [workshop].
 /// Reach them with `GameServices.provider<SteamProvider>()`.
 class SteamProvider extends UnifiedGameServicesPlatform {
   @override
@@ -190,8 +191,8 @@ class SteamProvider extends UnifiedGameServicesPlatform {
   /// stream.
   ///
   /// Workshop calls still pending (a download, an upload, a query) fail with
-  /// [PlatformOperationException] instead of hanging, and [workshopEvents]
-  /// completes.
+  /// [PlatformOperationException] instead of hanging, and
+  /// [SteamWorkshop.events] closes.
   ///
   /// Calling [sw.SteamApi.shutdown] (`SteamAPI_Shutdown`) is what frees Steam's
   /// internal resources; skipping it makes Steam log teardown warnings such as
@@ -890,7 +891,7 @@ class SteamProvider extends UnifiedGameServicesPlatform {
   // ─── User names (Steam-specific, NOT part of the unified interface) ─────────
 
   /// Returns the display names of [steamIds] (64-bit Steam IDs), including
-  /// users who are not friends, such as [WorkshopItem.ownerSteamId].
+  /// users who are not friends, such as `WorkshopItem.ownerSteamId`.
   ///
   /// Names Steam already knows come back at once; the rest are requested and
   /// awaited up to [timeout]. Users still unknown by then are left out of the

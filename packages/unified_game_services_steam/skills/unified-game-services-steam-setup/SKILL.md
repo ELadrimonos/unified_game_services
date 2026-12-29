@@ -1,7 +1,7 @@
 ---
 name: unified-game-services-steam-setup
 description: >-
-  Use when configuring unified_game_services_steam 0.2.0 in a Dart desktop app,
+  Use when configuring unified_game_services_steam in a Dart desktop app,
   wiring SteamProvider into the GameServices facade, preparing Steamworks native
   libraries and an app ID, or diagnosing Steam initialization and callback failures.
 ---
@@ -29,8 +29,11 @@ dependency resolution, tests, builds, or live operations.
 - Obtain an authorized Steamworks runtime for the target OS and architecture.
   This provider does not bundle it. A full Steamworks SDK is needed for binding
   regeneration, not the normal runtime-copy setup. Obtain the SDK through your
-  Steamworks account; never assume anonymous download access or invent an SDK
-  version requirement that this package does not declare.
+  Steamworks account; never assume anonymous download access.
+- Use the runtime from Steamworks SDK 1.64, the version the `steamworks` 0.4.10
+  bindings target. 1.65 removed interfaces they need, so sign-in fails. Libraries
+  older than 1.64 lack `GetDownloadedItems`, so
+  `workshop.getDownloadedItems()` throws `PlatformOperationException`.
 - Use app ID `480` (Spacewar) only for a smoke test. For your game, use its real
   Steamworks app ID, an entitled test account, and published/configured API
   names for achievements, integer stats, and leaderboards. Spacewar IDs are not
@@ -59,6 +62,12 @@ cross-compiler, SDK downloader, or Steamworks dashboard configurator. It can
 overwrite destination files: confirm the output directory and app ID first.
 In a workspace, run it where the resolved package configuration actually lives.
 
+On macOS, check that the loader does not pick an older `libsteam_api.dylib`, such as
+one left in `/usr/local/lib`. The copy in `steamworks` 0.4.10 exports
+`GetDownloadedItems`; the one in 0.4.8 does not. To check a library, run
+`nm -gU libsteam_api.dylib | grep GetDownloadedItems`. If it prints nothing, replace
+the file with the one from `setup` or from SDK 1.64.
+
 | Target | Runtime | Development loader configuration |
 | --- | --- | --- |
 | Windows | `steam_api64.dll` | Keep it beside the executable / in the run directory. |
@@ -86,7 +95,7 @@ Configure the packaged loader/rpath as needed; do not rely on a developer's
 environment or assume an adjacent library alone works on every OS. Test the
 actual Steam-launched artifact on every supported OS/architecture.
 
-## 3. Wire facade 0.2.0
+## 3. Wire the facade
 
 Construct the provider and pass it to `GameServices.initialize`. Do not use
 `registerWith`: it was removed in 0.2.0. This minimal, read-only smoke program
@@ -152,14 +161,26 @@ the global reference; it does not dispose native resources.
   another owner. Disposal stops the pump, leaves watched lobbies, shuts down
   Steam, and closes events. Do not reuse the disposed instance.
 - Do not dispose a provider and create another in the same process: the
-  Steamworks SDK cannot be initialized twice after shutdown, and the second
-  provider throws `PlatformOperationException`. Keep one provider alive.
-- Workshop (`ISteamUGC`): Steam-specific methods on `SteamProvider.workshop`
-  (`queryItems`, `download`, `publish`...), reached with
+  `steamworks` package cannot initialize again after shutdown. The constructor
+  succeeds, but `signIn()` and any other call that needs Steam throw
+  `PlatformOperationException`. Keep one provider alive.
+- Workshop (`ISteamUGC`, added after 0.2.1): Steam-specific methods on
+  `SteamProvider.workshop` (`queryItems`, `download`, `publish`...), reached with
   `GameServices.provider<SteamProvider>()!.workshop`.
   Enable the Workshop and Steam Cloud quota in the Steamworks admin first; test
   with appId 480. Unsubscribing is deferred until the game exits. Do not call
   the Workshop from a second isolate.
+- Workshop errors: catch `WorkshopException` (Steam error code in `eresult`)
+  before `PlatformOperationException`, its superclass, which means Steam refused
+  the request or the provider was disposed. `NetworkException` means no
+  connection, service unavailable or a timeout. A `download` timeout (10 minutes
+  by default) or an upload stall (`uploadStallTimeout`, 15 minutes) does not
+  cancel the transfer. If `publish` fails after creating the item, an empty item
+  remains: keep its id with `onCreated`, then retry with `submit` or `delete` it.
+- `getUserNames(steamIds)` (added after 0.2.1) returns a `Map<int, String>` of
+  display names for any Steam IDs, friends or not, such as
+  `WorkshopItem.ownerSteamId`. IDs that do not resolve within `timeout`
+  (5 seconds) are missing from the map: handle that case.
 - `signOut()` throws `PlatformOperationException`; users switch accounts in
   the Steam client. `isSignedIn()` reports local SDK initialization, not live
   authentication or connectivity. `getCurrentPlayer()` is null before init.
@@ -182,6 +203,8 @@ the global reference; it does not dispose native resources.
 | Auth-ticket `PlatformOperationException` | Ticket requests use their own failure/10-second timeout path; inspect the message rather than treating every timeout as `NetworkException`. |
 | Achievement rejected / missing data | Await sign-in; check the exact Steamworks API name, app ID, published configuration, ownership and archived/DLC restrictions. |
 | Float stats or step achievements fail | This implementation uses 32-bit integer stats; `setStat(String, num)` truncates. There is no direct step-achievement API. |
+| `PlatformOperationException` from `workshop.getDownloadedItems()` | The loaded `steam_api` predates SDK 1.64. Find which copy the loader uses and replace it. |
+| `PlatformOperationException` about initializing again after `dispose()` | A provider was already disposed in this process. Keep one for the lifetime of the app; restart the process to recover. |
 | ABI errors on non-Windows targets | Verify runtime and generated bindings match the target; do not infer ABI correctness from a successful import or unit test. |
 
 Published bindings are Windows-oriented. Existing package documentation differs

@@ -21,6 +21,16 @@ dart run example/interactive_login.dart
 > into the running Steam client; `signIn()` just warms that player's stats and
 > returns their profile.
 
+## Workshop live check
+
+`workshop_live.dart` runs the Workshop API against a real Steam client. It
+queries, then subscribes to, downloads and unsubscribes from one small public item.
+With `--publish` it also creates a private item, updates it and deletes it.
+
+```sh
+STEAM_LIVE=1 dart run example/workshop_live.dart [--publish] [--app 480]
+```
+
 ## Requirements
 
 1. **Steam client running** and logged in.
@@ -33,7 +43,8 @@ dart run example/interactive_login.dart
    ```
    which copies the lib into `example/` and writes `steam_appid.txt`. You can
    also copy the lib manually from the Steamworks SDK
-   (`redistributable_bin/<platform>/`).
+   (`redistributable_bin/<platform>/`). Use SDK 1.64; see
+   [Steamworks SDK version](../README.md#steamworks-sdk-version).
 3. **`steam_appid.txt`** containing `480` in the working directory (the gen tool
    writes this; otherwise create it yourself).
 

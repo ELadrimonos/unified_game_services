@@ -1,12 +1,17 @@
 # Steam Workshop (`ISteamUGC`) for `unified_game_services_steam`
 
 Status: **implemented** in `unified_game_services_steam` (unreleased; see its
-CHANGELOG). Verified live against appId 480 on Linux x64, macOS arm64 and
-Windows (x64 build). Not verified: offline behavior, the cursor query. See "Implementation
-notes" at the end.
+CHANGELOG). Verified live against appId 480 on macOS arm64 and Windows (x64 build
+emulated on ARM64), and on Linux x64 before the API was grouped in
+`SteamProvider.workshop` (not re-run since). Not verified: offline behavior, the
+cursor query.
 
-Facts below come from the `steamworks` 0.4.10 sources, the Steamworks SDK in
-`~/Descargas/sdk` (`public/steam/isteamugc.h`) and the public Steamworks docs
+The plan below is kept as written, with the final method names. Where it differs from
+the code, "Implementation notes" at the end is right. The `spikes/` probes it mentions
+are not in the repository, and its line numbers predate the implementation.
+
+Facts below come from the `steamworks` 0.4.10 sources, the Steamworks SDK
+(`public/steam/isteamugc.h`) and the public Steamworks docs
 (`/doc/features/workshop/implementation`, `/doc/api/ISteamUGC`). Anything not
 verified is marked **[ASSUMPTION]**.
 
@@ -52,6 +57,8 @@ by hand today and needs a real API.
 2. **`WorkshopItemId` is an extension type over `int`** (`PublishedFileId_t` is a numeric u64).
 3. **Pagination:** page-based public API (`WorkshopQuery.page`, `WorkshopPage.hasMore`) plus
    an optional opaque `nextCursor`. Confirm cursor behavior in phase 0 before exposing it.
+   Outcome: the cursor was not confirmed, so it is not exposed; `queryAll` walks the
+   pages instead.
 4. **Events go on a separate `Stream<WorkshopEvent>`.** `GameServiceEvent` is `sealed`
    in `platform_interface` and cannot be extended from another package.
 5. **v1 is the full API** (see phase 3b).
@@ -111,7 +118,7 @@ Total about 4-5 weeks. 3b can ship after 3a if needed.
 ### Phase 0: spike (in `spikes/steam_workshop/`, package untouched)
 
 1. Generate Linux bindings with
-   `dart run tool/generate_steamworks.dart --sdk ~/Descargas/sdk -t linux` and compare
+   `dart run tool/generate_steamworks.dart --sdk /path/to/sdk -t linux` and compare
    `sizeof`/field offsets of every UGC struct against the published `@Packed(8)` ones.
 2. With the Steam client running and appId 480: `getNumSubscribedItems`, one all-items
    query, `getItemState` / `getItemInstallInfo` on a subscribed item.
@@ -215,10 +222,14 @@ Version: minor bump (additive API).
 
 - Is `SteamUGCDetails_t` packed per platform, and is the Linux/macOS pack really 4?
   (phase 0)
+  **Answered:** yes on Linux and macOS; Windows uses `pack(8)`.
 - Does the cursor query behave as expected, and is it worth exposing? (phase 0)
+  **Still open;** not exposed.
 - Fix the `dispose` problem here with a guard, or upstream in `steamworks`?
+  **Answered:** a guard here; the upstream report is still open.
 - Should the package offer a no-Steam folder reader, or does the app keep its own?
-- Version: 0.3.0 (the `pubspec.yaml` says 0.2.0 today; the facade is at 0.2.1).
+  **Still open;** the package has none.
+- Version number of the release. The plan proposed 0.3.0. **Still open.**
 
 ## Implementation notes (what was built, and where it differs from the plan)
 
@@ -231,6 +242,20 @@ Version: minor bump (additive API).
 - **No `part` files.** A `part` cannot add methods to a class, and an extension
   would not appear in `api.txt` or the stub. The provider only has the `workshop`
   getter.
+- **Queries.** `queryAll` streams every page, asks for the next one only when the
+  listener needs it, skips items already emitted and stops after three empty pages in
+  a row. `getItems` sends up to 4 requests of 50 ids in parallel. Listings return
+  shortened descriptions unless `includeLongDescription` is set; `getItems` sets it by
+  default.
+- **`getUserNames`** was added next to the Workshop, on `SteamProvider`, because items
+  only carry the author's Steam ID.
+- **Refusals throw.** `setItemsDisabledLocally` and `setSubscriptionsLoadOrder` throw
+  `PlatformOperationException` when Steam refuses.
+- **SDK version.** The bindings need SDK 1.64: 1.65 removed interfaces they use, and
+  `getDownloadedItems` needs a function 1.64 added. With an older library it throws
+  `PlatformOperationException`.
+- **`_awaitCall` was left alone**, with its 10 s timeout. The Workshop backend has its
+  own call bridge, with a timeout per call.
 - **Use after `dispose()`.** Callers can keep a `SteamWorkshop`, so every backend
   access is guarded and throws `PlatformOperationException` once disposed.
 - **Backend created lazily** when `workshop` is first read, not in `_ensureInit`, so
@@ -269,8 +294,11 @@ Version: minor bump (additive API).
   install info, unsubscribe, create + upload (private, with folder, tags,
   metadata, key/value tags), read back, update title, favorite/unfavorite, vote
   read, playtime start/stop, app dependency add/read/remove, delete. All ok.
-  An app cannot depend on itself (Steam refuses the call).
+  An app cannot depend on itself (Steam refuses the call). This run predates the
+  grouping in `SteamProvider.workshop`.
+- **Live results (appId 480, macOS arm64 and Windows x64 build emulated on ARM64)**:
+  the full `example/workshop_live.dart --publish` passes on the current version.
 - **Still open:** offline behavior, the cursor query variant (not exposed), votes and
   item dependencies on items the account does not own (not run live, to avoid
   changing other people's items), upstream report of the dispatcher leak and
-  `_instance` issues, version bump to 0.3.0.
+  `_instance` issues, the release version number.
