@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - **Steam Workshop (`ISteamUGC`)** through `SteamProvider.workshop`, a `SteamWorkshop` (Steam-specific, not part of the unified interface):
   - Browse: `queryItems` (all items or a user's lists with `WorkshopQuery.user`; sort, text search, tags, key/value tags, trend window, playtime stats, language, cache) in pages of 50, `queryAll` (a stream over every page), `getItems` (up to 4 requests in parallel). Listings return shortened descriptions unless `includeLongDescription` is set; `getItems` returns them in full by default.

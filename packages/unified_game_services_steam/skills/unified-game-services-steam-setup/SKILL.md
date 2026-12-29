@@ -46,7 +46,7 @@ In the consumer's `pubspec.yaml`, align the facade and provider:
 ```yaml
 dependencies:
   unified_game_services: ^0.2.2
-  unified_game_services_steam: ^0.2.1
+  unified_game_services_steam: ^0.3.0
 ```
 
 From the consumer directory containing `.dart_tool/package_config.json`, run:
@@ -164,7 +164,7 @@ the global reference; it does not dispose native resources.
   `steamworks` package cannot initialize again after shutdown. The constructor
   succeeds, but `signIn()` and any other call that needs Steam throw
   `PlatformOperationException`. Keep one provider alive.
-- Workshop (`ISteamUGC`, added after 0.2.1): Steam-specific methods on
+- Workshop (`ISteamUGC`, since 0.3.0): Steam-specific methods on
   `SteamProvider.workshop` (`queryItems`, `download`, `publish`...), reached with
   `GameServices.provider<SteamProvider>()!.workshop`.
   Enable the Workshop and Steam Cloud quota in the Steamworks admin first; test
@@ -177,7 +177,7 @@ the global reference; it does not dispose native resources.
   by default) or an upload stall (`uploadStallTimeout`, 15 minutes) does not
   cancel the transfer. If `publish` fails after creating the item, an empty item
   remains: keep its id with `onCreated`, then retry with `submit` or `delete` it.
-- `getUserNames(steamIds)` (added after 0.2.1) returns a `Map<int, String>` of
+- `getUserNames(steamIds)` (since 0.3.0) returns a `Map<int, String>` of
   display names for any Steam IDs, friends or not, such as
   `WorkshopItem.ownerSteamId`. IDs that do not resolve within `timeout`
   (5 seconds) are missing from the map: handle that case.
