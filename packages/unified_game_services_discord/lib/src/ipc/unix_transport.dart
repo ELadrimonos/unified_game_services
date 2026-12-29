@@ -10,6 +10,7 @@ import 'ipc_transport.dart';
 List<String> unixSocketPaths(
   Map<String, String> environment, {
   String fallbackDirectory = '/tmp',
+  int firstClient = 0,
 }) {
   final directories = <String>{
     for (final name in const ['XDG_RUNTIME_DIR', 'TMPDIR', 'TMP', 'TEMP'])
@@ -24,7 +25,7 @@ List<String> unixSocketPaths(
         '/app/com.discordapp.Discord',
         '/snap.discord',
       ])
-        for (var i = 0; i < 10; i++) '$dir$sub/discord-ipc-$i',
+        for (var i = firstClient; i < 10; i++) '$dir$sub/discord-ipc-$i',
   ];
 }
 
@@ -34,10 +35,12 @@ List<String> unixSocketPaths(
 Future<IpcTransport> connectUnix({
   Map<String, String>? environment,
   String fallbackDirectory = '/tmp',
+  int firstClient = 0,
 }) async {
   final paths = unixSocketPaths(
     environment ?? Platform.environment,
     fallbackDirectory: fallbackDirectory,
+    firstClient: firstClient,
   );
   for (final path in paths) {
     try {
