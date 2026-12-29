@@ -355,6 +355,7 @@ package:unified_game_services/unified_game_services.dart:
     == (method: bool Function(Object))
     toString (method: String Function())
   ProviderId (class extends Object, abstract, final):
+    discord (static const getter: String)
     epic (static const getter: String)
     gameCenter (static const getter: String)
     gameJolt (static const getter: String)
