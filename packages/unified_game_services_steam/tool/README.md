@@ -12,7 +12,8 @@ Linux/macOS/arm require regenerated bindings (steamworks issue #17).
 
 The Steamworks SDK is login-gated at
 <https://partner.steamgames.com/downloads/list> — it cannot be fetched
-anonymously. Provide it (first match wins):
+anonymously. Use SDK **1.64**: this package calls functions that older versions lack,
+and 1.65 removed interfaces it needs. Provide it (first match wins):
 
 | Flag | Env | Meaning |
 |------|-----|---------|
@@ -25,7 +26,7 @@ anonymously. Provide it (first match wins):
 ```sh
 # from the package dir
 dart run tool/generate_steamworks.dart --sdk /path/to/sdk            # host target
-dart run tool/generate_steamworks.dart --zip sdk_162.zip -t linux
+dart run tool/generate_steamworks.dart --zip sdk_164.zip -t linux
 
 # or via melos from the repo root (forward args after `--`)
 melos run steam:gen -- --sdk /path/to/sdk -t linux

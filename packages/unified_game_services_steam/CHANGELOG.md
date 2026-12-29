@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Steam Workshop (`ISteamUGC`)** through `SteamProvider.workshop`, a `SteamWorkshop` (Steam-specific, not part of the unified interface):
-  - Browse: `queryItems` (all items or a user's lists with `WorkshopQuery.user`; sort, text search, tags, key/value tags, trend window, playtime stats, language, cache) in pages of 50, `queryAll` (a stream over every page), `getItems` (up to 4 requests in parallel). Listings return shortened descriptions unless `includeLongDescription` is set; `getItems` returns them in full.
+  - Browse: `queryItems` (all items or a user's lists with `WorkshopQuery.user`; sort, text search, tags, key/value tags, trend window, playtime stats, language, cache) in pages of 50, `queryAll` (a stream over every page), `getItems` (up to 4 requests in parallel). Listings return shortened descriptions unless `includeLongDescription` is set; `getItems` returns them in full by default.
   - Consume: `subscribe`, `unsubscribe`, `download`, `getDownloadProgress`, `watchDownload`, `getSubscribedItems`, `getItemState`, `getInstallInfo`, `getDownloadedItems`, `events`.
   - Publish: `create`, `submit`, `publish` (progress, legal-agreement flag), `delete`.
   - Extended: votes, favorites, item and app dependencies, playtime tracking, `setItemsDisabledLocally`, `setSubscriptionsLoadOrder`, `pauseDownloads`, `resumeDownloads`.
@@ -11,10 +11,10 @@
   - `getDownloadedItems` throws `PlatformOperationException` when the `steam_api` library predates SDK 1.64, which added the function. Use the SDK the `steamworks` bindings target (1.64 for 0.4.10): 1.65 removed interfaces they need.
   - Uploads have no overall timeout (Steam cannot cancel them); `uploadStallTimeout` (default 15 minutes) throws `NetworkException` when stage and byte counters stop changing.
   - `dispose()` fails pending Workshop calls with `PlatformOperationException` and closes `workshop.events`, instead of leaving them hanging. A `SteamWorkshop` used after that throws too.
-  - UGC structs are decoded by offset: they are `pack(4)` on Linux and macOS, but the `steamworks` bindings read them as `pack(8)`. Verified against Spacewar (480) on Linux x64, macOS arm64 and Windows (x64 build, `pack(8)`).
+  - UGC structs are decoded by offset: they are `pack(4)` on Linux and macOS, but the `steamworks` bindings read them as `pack(8)`. Verified against Spacewar (480) on macOS arm64 and Windows (x64 build emulated on ARM64, `pack(8)`), and on Linux x64 before the API was grouped in `SteamProvider.workshop`.
   - Not covered: Workshop EULA (missing from the `steamworks` bindings).
 - `getUserNames`: display names for any Steam IDs, friends or not (for example the owners of Workshop items).
-- Fix: creating a `SteamProvider` after another one was disposed in the same process now throws a clear `PlatformOperationException` instead of calling into a shut-down Steamworks SDK. The `steamworks` package cannot re-initialize.
+- Fix: using a new `SteamProvider` after another one was disposed in the same process now throws a clear `PlatformOperationException` on the first call that needs Steam, instead of calling into a shut-down Steamworks SDK. The `steamworks` package cannot re-initialize.
 
 ## 0.2.1
 

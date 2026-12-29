@@ -254,6 +254,10 @@ final gj = GameServices.provider<GameJoltProvider>();
 await gj?.startSessionHeartbeat();
 ```
 
+The Steam Workshop is one of these extras: it exists only on Steam, through
+`SteamProvider.workshop`; see the
+[Steam README](../unified_game_services_steam/README.md#steam-workshop).
+
 ### Custom providers
 
 Back the API with your own database/service by extending

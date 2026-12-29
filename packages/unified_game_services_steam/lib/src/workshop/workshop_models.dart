@@ -522,7 +522,8 @@ class WorkshopItem {
   /// Title (up to 128 characters).
   final String title;
 
-  /// Description; empty unless the query asked for it.
+  /// Description. Only the beginning of the text unless the query set
+  /// [WorkshopQuery.includeLongDescription].
   final String description;
 
   /// SteamID64 of the author.
@@ -1103,7 +1104,7 @@ final class WorkshopItemUnsubscribed extends WorkshopEvent {
 }
 
 /// The set of subscribed items changed; call
-/// `SteamProvider.getSubscribedWorkshopItems` again.
+/// `SteamWorkshop.getSubscribedItems` again.
 final class WorkshopSubscriptionsChanged extends WorkshopEvent {
   /// Creates the event.
   const WorkshopSubscriptionsChanged();
