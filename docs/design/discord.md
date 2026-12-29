@@ -1,0 +1,154 @@
+# Discord provider: presence and lobby invites over IPC
+
+Status: approved, nothing implemented. Extends the Discord section of
+[lobbies.md](lobbies.md).
+
+## Intent
+
+PC games should offer the Fortnite-style party flow: a player in a lobby is
+joinable from Discord, friends join with one click, and the game opens if it was
+closed. The lobby itself keeps living in a lobby provider (PlayFab, Steam or a
+custom one); Discord only advertises it and delivers joins.
+
+## What the player sees
+
+| Action in Discord | What the game receives |
+|---|---|
+| Host sends a game invite in a chat; a friend accepts | Friend: `JoinRequestedEvent(joinToken)` |
+| Friend clicks "Join" on the host's activity | Friend: `JoinRequestedEvent(joinToken)` |
+| Friend clicks "Ask to Join" | Host: `DiscordJoinRequest`, then accept or reject |
+| Friend accepts while the game is closed | Discord launches it, then `JoinRequestedEvent` |
+
+Not possible in this tier: an in-game list of Discord friends with an "Invite"
+button. Friends data over RPC needs Discord's approval. That belongs to a later
+Social SDK tier. In-game invites remain available through the lobby provider's
+own `sendInvitation` where it supports them (e.g. Steam).
+
+## Approaches
+
+1. **Pure-Dart IPC (chosen).** Talks to the local Discord client. No binaries to
+   ship; desktop only, which matches the target. Discord recommends the Social
+   SDK for new projects, but IPC itself is not marked deprecated.
+2. **Social SDK over FFI.** Adds friends, mobile and direct invites, at the cost
+   of a redistributed native library, bindings and account linking. Later tier.
+3. **Existing Dart IPC package (`dart_ipc`).** Saves the Windows pipe code but
+   adds `package:win32` and a third-party dependency to a small transport.
+
+## Package
+
+`unified_game_services_discord`, `providerId` `discord`, capability `presence`
+only. It does not advertise `lobbies`, so it never becomes the default lobby
+provider. Web gets a stub through a conditional export; Android and iOS throw
+`UnsupportedError`, like Steam.
+
+Unified members:
+
+- `signIn`: connect, handshake, subscribe to join events. The `READY` user backs
+  `getCurrentPlayer`. No OAuth. Fails with `SignInFailedException` when Discord
+  is not running, so games treat it as optional.
+- `setPresence` / `clearPresence`: map `RichPresence` to `SET_ACTIVITY`.
+- `events`: emits `JoinRequestedEvent`.
+
+Discord-only members, on `DiscordProvider`:
+
+- `setActivity(RichPresence, {assets, buttons})` for images and buttons.
+- `joinRequests`: stream of `DiscordJoinRequest` (`user`, `accept()`, `reject()`).
+  Kept off the sealed `GameServiceEvent` hierarchy: a new subtype would break
+  consumers' exhaustive switches.
+- `registerLaunchCommand({command, steamAppId})`: explicit opt-in that lets
+  Discord open a closed game. Writes `HKCU\Software\Classes\discord-<appId>` on
+  Windows and a `.desktop` file plus `xdg-mime` on Linux. On macOS the host
+  declares the URL scheme in its `Info.plist`, so the method throws
+  `UnsupportedError`.
+
+## Facade: `advertiseLobby`
+
+Party size must follow the lobby, or Discord shows stale numbers. Today each game
+would wire that by hand, so the facade gains:
+
+```dart
+final lobby = await GameServices.createLobby(on: playfab);
+final ad = await GameServices.advertiseLobby(
+  lobby,
+  presence: const RichPresence(state: 'In lobby', details: 'Ranked'),
+);
+
+GameServices.events.whereType<JoinRequestedEvent>().listen((e) async {
+  final joined = await GameServices.joinLobby(e.joinToken, on: playfab);
+  await GameServices.advertiseLobby(joined, presence: inLobby);
+});
+
+await ad.stop(); // clears presence
+```
+
+It fills `partyId`, `partySize`, `partyMax` and `joinToken`, republishes on
+`LobbyEvent`s for that lobby, and stops on `LobbyClosedEvent`. A new call replaces
+the previous one. Presence fans out as usual, so other providers benefit too.
+
+It listens only to the events of the provider that owns the lobby, never to the
+merged stream: that would count as a listener on Discord and swallow a held join
+(see "Early joins").
+
+## Behaviour
+
+- **Full lobby:** the join secret is omitted.
+- **Party id:** sent as a hash of `partyId`. On Steam `lobby.id` equals
+  `joinToken`, and the party id must not reveal the secret.
+- **Token length:** the legacy header caps a secret at 128 bytes. A longer
+  token throws `ArgumentError`; it is never truncated.
+- **Early joins:** when Discord launches the game, the join can arrive before the
+  game listens. The provider holds the latest one until `events` has a listener,
+  for at most 180 seconds.
+- **Rate limit:** updates are coalesced, latest wins, at most 5 per 20 seconds.
+- **Reconnect:** if Discord closes, retry with backoff and republish the last
+  activity.
+- **Trust:** join tokens come from outside the game. The lobby provider validates
+  them; the Discord provider passes them through as opaque strings.
+
+## Transport
+
+Frames are two little-endian uint32 values (opcode, length) followed by JSON,
+written as a single buffer. Try `discord-ipc-0` to `9`.
+
+- macOS and Linux: Unix socket through `dart:io`, under `XDG_RUNTIME_DIR`,
+  `TMPDIR`, `TMP`, `TEMP`, then `/tmp`. Flatpak and Snap subpaths are included.
+- Windows: named pipe through FFI to `kernel32`, off the main isolate so reads
+  never block the game.
+
+The transport is an interface, so tests use a fake.
+
+## Verify first, against a real Discord client
+
+Needs an Application ID and two Discord accounts. Results may change this design.
+
+1. `SET_ACTIVITY` and the join subscriptions work without OAuth, and for users
+   who are not app testers. The RPC page says commands need authentication; the
+   official `discord-rpc` client source shows no auth step. **If non-testers are
+   blocked, stop and reconsider the Social SDK.**
+2. A real PlayFab connection string fits in 128 bytes. If not, games need a short
+   code that maps to it.
+3. Whether buttons can coexist with a join secret. Until proven, buttons are
+   left out while a lobby is advertised.
+4. The reject command name: docs say `CLOSE_ACTIVITY_REQUEST`, discord.js
+   reports `CLOSE_ACTIVITY_JOIN_REQUEST`.
+5. When Discord shows "Join" versus "Ask to Join" (party privacy).
+6. Closed-game launch on Windows, macOS and Linux.
+
+## Tests
+
+Unit tests for framing (split and merged frames), handshake, presence mapping,
+coalescing, reconnect, held joins and join replies against a fake transport; a
+Unix-socket integration test; facade tests for `advertiseLobby` with fake
+providers. Live checks go in `tool/smoke_test.dart`.
+
+## Out of scope
+
+Friends list, direct invites from the game, voice, chat, spectate, mobile.
+
+## Order
+
+1. Verification spike (throwaway).
+2. Package with the Unix transport, presence and joins.
+3. Windows transport.
+4. `advertiseLobby` in the facade.
+5. `registerLaunchCommand`, example, README, `ProviderId.discord`, `api.txt`.
