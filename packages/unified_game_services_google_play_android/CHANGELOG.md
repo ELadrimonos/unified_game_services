@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Docs: point the pubspec `documentation` URL to the Google Play page.
+
 ## 0.2.0
 
 - Reads: `getAchievements()`, `getLeaderboard()` and `getPlayerScore()` now load from the on-device client (they threw `CapabilityNotSupportedException`). `signOut()` throws `PlatformOperationException` instead of `UnimplementedError`.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Docs: point the pubspec `documentation` URL to the custom provider guide.
+
 ## 0.2.1
 
 - Add `PlayerProfile.avatarBytes` (encoded image bytes, web-safe `Uint8List?`) next to `avatarUrl`, and `PlayerProfile.presence` (`RichPresence?`).

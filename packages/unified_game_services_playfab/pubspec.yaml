@@ -1,10 +1,10 @@
 name: unified_game_services_playfab
 resolution: workspace
 description: PlayFab provider for unified_game_services, using the PlayFab Client API over REST (pure Dart).
-version: 0.2.0
+version: 0.2.1
 repository: https://github.com/ELadrimonos/unified_game_services
 homepage: https://gameservices.aprimo.dev
-documentation: https://docs.gameservices.aprimo.dev/playfab
+documentation: https://gameservices.aprimo.dev/docs/providers/playfab
 
 topics:
   - game-services
