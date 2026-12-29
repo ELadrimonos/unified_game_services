@@ -139,6 +139,10 @@ On 2026-12-29, Discord for macOS, with the application owner's account:
 - The join arrived twice in that test (double click or duplicate, unknown), so
   the provider drops a repeated token within 2 seconds.
 - Two players publishing the same party id see "joined" instead of "Join".
+- After joining, the guest must publish the party too (`advertiseLobby`): the
+  invite then stays on "joined" and shows 2 of 4. When the guest clears its
+  presence, the same invite can be accepted again. Invites to a party that is
+  gone show the game as ended.
 - Discord accepts the activity without an error even when the player's activity
   sharing is off; the game cannot tell.
 
