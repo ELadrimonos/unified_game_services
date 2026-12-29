@@ -94,8 +94,9 @@ merged stream: that would count as a listener on Discord and swallow a held join
 - **Full lobby:** the join secret is omitted.
 - **Party id:** sent as a hash of `partyId`. On Steam `lobby.id` equals
   `joinToken`, and the party id must not reveal the secret.
-- **Token length:** the legacy header caps a secret at 128 bytes. A longer
-  token throws `ArgumentError`; it is never truncated.
+- **Limits:** the join secret, party id and `state` hold at most 128 characters,
+  and `state` at least 2. A longer token throws `ArgumentError`; it is never
+  truncated.
 - **Early joins:** when Discord launches the game, the join can arrive before the
   game listens. The provider holds the latest one until `events` has a listener,
   for at most 180 seconds.
@@ -116,6 +117,24 @@ written as a single buffer. Try `discord-ipc-0` to `9`.
   never block the game.
 
 The transport is an interface, so tests use a fake.
+
+## Verified
+
+On 2026-12-29, Discord for macOS, with the application owner's account:
+
+- The handshake, `SET_ACTIVITY` and subscribing to `ACTIVITY_JOIN` and
+  `ACTIVITY_JOIN_REQUEST` all succeed without OAuth.
+- `party.privacy: 1` is accepted. Its effect on the button is not yet checked.
+- Buttons next to a join secret fail: `5005 secrets cannot currently be sent
+  with buttons`.
+- A party id equal to the secret fails: `5005 secrets cannot match the party id`.
+- The join secret takes 128 characters (not bytes) and rejects 129. The party id
+  and `state` reject 129 too, and `state` rejects a single character.
+- `CLOSE_ACTIVITY_REQUEST` is an invalid command. `CLOSE_ACTIVITY_JOIN_REQUEST`
+  is recognised.
+
+Still open: accounts that are not app testers, the delivery of joins and
+requests, and everything on Windows and Linux.
 
 ## Verify first, against a real Discord client
 

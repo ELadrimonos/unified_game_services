@@ -16,7 +16,7 @@
 - Package `unified_game_services_discord`; `providerId` is `discord`; `capabilities` is exactly `{GameCapability.presence}`.
 - Desktop only. Web resolves to a stub; the constructor throws `UnsupportedError` on web, Android and iOS.
 - Do not add subtypes to the sealed `GameServiceEvent`.
-- Join tokens are opaque, at most 128 UTF-8 bytes, never truncated and never logged.
+- Join tokens are opaque, at most 128 characters, never truncated and never logged.
 - Errors surface as `GameServiceException` subtypes, except invalid arguments (`ArgumentError`).
 - No client secret, token or Application ID in the repository.
 - `melos run analyze`, `format-check` and `api:check` pass at the end of every task from Task 2 on.
@@ -138,7 +138,7 @@ Also `static const String discord = 'discord';` on `ProviderId`. No `ProviderIdM
   - Mapper: `party.id` is the SHA-256 hex of `partyId`, and never equals `joinToken` when both inputs are equal.
   - Mapper: `omits secrets when partySize >= partyMax`; `omits party when size or max is missing`.
   - Mapper: `drops buttons while a join secret is present`; more than 2 buttons throws `ArgumentError`.
-  - Mapper: a 128-byte token passes; a 129-byte token throws `ArgumentError` whose text does not contain the token.
+  - Mapper: a 128-character token passes, also with non-ASCII text; a 129-character token throws `ArgumentError` whose text does not contain the token.
   - Provider: `signIn` sends `{"v":1,"client_id":applicationId}`, subscribes to both join events, and returns a profile with the `READY` user's id and name, plus the CDN avatar URL when there is an avatar.
   - Provider: a failing connector, a CLOSE frame during handshake, or 5 seconds of silence throws `SignInFailedException`.
   - Provider: `setPresence` sends `SET_ACTIVITY` with the process `pid` and emits `PresenceChangedEvent`; `clearPresence` sends a null activity.
@@ -164,7 +164,7 @@ Stream<DiscordJoinRequest> get joinRequests; // on DiscordProvider, broadcast
 - [ ] **Step 1: Write failing tests**
   - `ACTIVITY_JOIN` emits `JoinRequestedEvent(joinToken: secret, providerId: 'discord')`.
   - `holds the latest join until events has a listener`, delivers it once, and drops it after 180 seconds.
-  - `ACTIVITY_JOIN_REQUEST` emits a request; `accept` sends `SEND_ACTIVITY_JOIN_INVITE` with `user_id`; `reject` sends the command confirmed in Task 1. A second reply throws `StateError`.
+  - `ACTIVITY_JOIN_REQUEST` emits a request; `accept` sends `SEND_ACTIVITY_JOIN_INVITE` with `user_id`; `reject` sends `CLOSE_ACTIVITY_JOIN_REQUEST`. A second reply throws `StateError`.
   - `ten rapid updates send at most 5 in 20 seconds and end on the last one`; every superseded call completes normally.
   - `reconnects after a disconnect and republishes the last activity`, with delays of 1, 2, 4… up to 30 seconds. While disconnected, `setPresence` stores the value and completes.
   - `signOut and dispose stop reconnecting`; `dispose` closes both streams.
@@ -244,7 +244,7 @@ Future<LobbyAdvertisement> advertiseLobby(Lobby lobby, {required RichPresence pr
 - [ ] **Step 1:** Write the example: create a lobby, `advertiseLobby`, handle `JoinRequestedEvent` and `joinRequests`.
 - [ ] **Step 2:** Write the smoke test, reading `DISCORD_APP_ID`. Run it with two accounts: chat invite, "Join", accept and reject, and Discord restart.
 - [ ] **Step 3:** Check closed-game launch on each OS available. List in the README exactly which were tested.
-- [ ] **Step 4:** Document portal setup, the macOS `Info.plist` entry, the 128-byte limit and the lack of a Discord friends list.
+- [ ] **Step 4:** Document portal setup, the macOS `Info.plist` entry, the 128-character limit and the lack of a Discord friends list.
 - [ ] **Step 5:** Run `melos run analyze`, `format-check`, `test` and `api:check`. Expected: all pass. Commit `docs(discord): README, example and smoke test`.
 
 Publishing and version bumps are not part of this plan.
