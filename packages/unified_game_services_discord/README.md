@@ -10,7 +10,7 @@ there is no native library to ship and no login screen.
 
 | | Windows | Linux | macOS | Android, iOS, web |
 |---|---|---|---|---|
-| Presence, invites, joins | implemented, not yet tried | implemented, not yet tried | ✅ invites and Ask to Join verified | not supported |
+| Presence, invites, joins | implemented, not yet tried | ✅ invites and Ask to Join verified | ✅ invites and Ask to Join verified | not supported |
 | Opening a closed game | implemented, not yet tried | implemented, not yet tried | through `Info.plist`, not yet tried | not supported |
 
 On web the package compiles, but the constructor throws. Check

@@ -151,8 +151,14 @@ On 2026-12-29, Discord for macOS, with the application owner's account:
   friend gets a game invite in the direct messages, and accepting it delivers
   `ACTIVITY_JOIN`.
 
-Still open: the button shown with `party.privacy: 1`, closed-game launch, the
-length of a real PlayFab token, and everything on Windows and Linux.
+Between Linux and macOS, one account on each: invites deliver the join in both
+directions, and "Ask to Join" from Linux to a macOS host works end to end. How
+Discord was installed on Linux was not recorded, so the Flatpak and Snap socket
+paths remain unverified.
+
+Still open: rejecting a request, the button shown with `party.privacy: 1`,
+closed-game launch, the length of a real PlayFab token, and everything on
+Windows.
 
 ## Tests
 
