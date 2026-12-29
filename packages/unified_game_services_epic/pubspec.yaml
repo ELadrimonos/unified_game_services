@@ -1,10 +1,10 @@
 name: unified_game_services_epic
 resolution: workspace
 description: Epic Online Services (EOS) provider for unified_game_services, backed by the EOS C SDK via pure-Dart dart:ffi. Desktop only.
-version: 0.2.0
+version: 0.2.1
 repository: https://github.com/ELadrimonos/unified_game_services
 homepage: https://gameservices.aprimo.dev
-documentation: https://docs.gameservices.aprimo.dev/epic
+documentation: https://gameservices.aprimo.dev/docs/providers/epic
 
 topics:
   - game-services

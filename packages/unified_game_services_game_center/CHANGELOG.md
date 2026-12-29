@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Docs: point the pubspec `documentation` URL to the Game Center page.
+
 ## 0.2.0
 
 - Ship a Game Center setup agent skill and update the README to use facade ID tables and operation results.

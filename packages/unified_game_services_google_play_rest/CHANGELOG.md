@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Docs: point the pubspec `documentation` URL to the Google Play page.
+
 ## 0.2.1
 
 - Added a new example for display on pub.dev.

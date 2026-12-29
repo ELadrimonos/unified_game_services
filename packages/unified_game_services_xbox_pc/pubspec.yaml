@@ -1,12 +1,12 @@
 name: unified_game_services_xbox_pc
 resolution: workspace
 description: Xbox on PC (GDK) provider for unified_game_services. Research — not yet implemented.
-version: 0.2.0
+version: 0.2.1
 # Research placeholder — no provider code yet; do not publish until implemented.
 publish_to: none
 repository: https://github.com/ELadrimonos/unified_game_services
 homepage: https://gameservices.aprimo.dev
-documentation: https://docs.gameservices.aprimo.dev/xbox_pc
+documentation: https://gameservices.aprimo.dev/docs/roadmap
 
 topics:
   - game-services

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Docs: point the pubspec `documentation` URL to the PlayFab page.
+
 ## 0.2.0
 
 - Fix: `getStat`, `setStat` and `incrementStat` now map the key through `resolveStatId`, so `UnifiedStatTable` mappings apply; `StatUpdatedEvent` carries the resolved name.

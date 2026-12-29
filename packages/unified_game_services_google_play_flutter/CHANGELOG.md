@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Docs: point the pubspec `documentation` URL to the Google Play page.
+
 ## 0.2.0
 
 - **Breaking:** removed `GooglePlayGamesFlutter.registerWith(...)`; use `GooglePlayGamesFlutter.create(...)` and pass the result to `GameServices.initialize(providers: [...])`.

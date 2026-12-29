@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Docs: point the pubspec `documentation` URL to the GameJolt page.
+
 ## 0.2.0
 
 - `getPlayerScore()` returns the player's best score in the table with its global rank (`/scores/` + `/scores/get-rank/`); it used to throw `CapabilityNotSupportedException`.

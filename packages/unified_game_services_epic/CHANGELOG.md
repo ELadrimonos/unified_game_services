@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Docs: point the pubspec `documentation` URL to the Epic page.
+
 ## 0.2.0
 
 - `getPlayerScore()` looks the local player up with `EOS_Leaderboards_CopyLeaderboardRecordByUserId` across every rank `QueryLeaderboardRanks` returns, instead of scanning only the first 100 entries.

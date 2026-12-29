@@ -1,10 +1,10 @@
 name: unified_game_services_google_play
 resolution: workspace
 description: Auto-selecting Google Play Games provider for unified_game_services — native Play Games SDK on Android, REST elsewhere. Pure Dart, no Flutter.
-version: 0.2.0
+version: 0.2.1
 repository: https://github.com/ELadrimonos/unified_game_services
 homepage: https://gameservices.aprimo.dev
-documentation: https://docs.gameservices.aprimo.dev/google_play
+documentation: https://gameservices.aprimo.dev/docs/providers/google-play
 
 topics:
   - game-services
