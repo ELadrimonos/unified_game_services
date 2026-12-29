@@ -46,6 +46,8 @@ void main() {
           'Type=Application',
           'Exec="/opt/My Game/game" %u',
           'NoDisplay=true',
+          // A registered category; others fail desktop-file-validate.
+          'Categories=Game;',
           'MimeType=x-scheme-handler/discord-$appId;',
         ]),
       );

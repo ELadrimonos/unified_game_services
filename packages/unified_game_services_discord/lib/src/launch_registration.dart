@@ -67,7 +67,7 @@ class LaunchRegistration {
         'Name=Game $id\n'
         'Exec=$exec\n'
         'NoDisplay=true\n'
-        'Categories=Discord;Games;\n'
+        'Categories=Game;\n'
         'MimeType=x-scheme-handler/discord-$id;\n',
       );
     } on FileSystemException catch (e) {
