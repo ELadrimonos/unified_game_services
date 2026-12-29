@@ -177,6 +177,11 @@ macOS client:
 - Closed-game launch works with a compiled `.exe` that registered itself, from a
   path with a space. The join arrived within a second of connecting.
 
+The host's own profile only shows the size its game publishes, while the invite
+card counts the accounts in the party. With the real facade and client and a
+simulated lobby provider, `advertiseLobby` moved the host from 1 to 2 of 4 when
+a member joined and back when they left, as echoed by Discord.
+
 Still open: the button shown with `party.privacy: 1`, the length of a real
 PlayFab token, a real PlayFab or Steam lobby through `advertiseLobby`, the
 Flatpak and Snap socket paths, closed-game launch on macOS and through Steam,

@@ -66,6 +66,10 @@ await GameServices.advertiseLobby(
 The player sends the invite from Discord, with the **+** button next to the
 message box. `advertiseLobby` keeps the party size up to date.
 
+Discord does not tell the host that a friend joined. If you call `setPresence`
+yourself instead, publish the new `partySize` whenever your lobby changes;
+otherwise the host's profile stays at 1 of 4 while the invite card shows 2 of 4.
+
 `signIn` reports a failure for Discord when it is not running. Treat it as
 optional and carry on.
 
