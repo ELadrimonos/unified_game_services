@@ -165,10 +165,22 @@ On Linux, with the native Arch package (client 1.0.177, socket at
 - Vesktop, an unofficial client, accepts the handshake, the subscriptions and the
   activity. Joins through it were not tried.
 
-Still open: rejecting a request, restarting Discord while the game runs, the
-button shown with `party.privacy: 1`, the length of a real PlayFab token, the
-Flatpak and Snap socket paths, closed-game launch on macOS, and everything on
-Windows.
+On Windows 11 (ARM64, in a virtual machine) with Discord 1.0.9275, against a
+macOS client:
+
+- The named-pipe transport passes its tests and works with the real client.
+- Invites deliver the join in both directions.
+- "Ask to Join" with Windows as host works, both accepted and rejected. After a
+  rejection the other player sees nothing, and can ask again.
+- After quitting and reopening Discord, the provider reconnects by itself: the
+  activity comes back and joins arrive again.
+- Closed-game launch works with a compiled `.exe` that registered itself, from a
+  path with a space. The join arrived within a second of connecting.
+
+Still open: the button shown with `party.privacy: 1`, the length of a real
+PlayFab token, a real PlayFab or Steam lobby through `advertiseLobby`, the
+Flatpak and Snap socket paths, closed-game launch on macOS and through Steam,
+and Windows on x64.
 
 ## Tests
 

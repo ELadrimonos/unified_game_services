@@ -10,10 +10,11 @@ there is no native library to ship and no login screen.
 
 | | Windows | Linux | macOS | Android, iOS, web |
 |---|---|---|---|---|
-| Presence, invites, joins | implemented, not yet tried | ✅ invites and Ask to Join verified | ✅ invites and Ask to Join verified | not supported |
-| Opening a closed game | implemented, not yet tried | ✅ verified | through `Info.plist`, not yet tried | not supported |
+| Presence, invites, joins | ✅ invites and Ask to Join verified | ✅ invites and Ask to Join verified | ✅ invites and Ask to Join verified | not supported |
+| Opening a closed game | ✅ verified | ✅ verified | through `Info.plist`, not yet tried | not supported |
 
-On Linux this was checked with Discord's native package, not with Flatpak or Snap.
+On Linux this was checked with Discord's native package, not with Flatpak or
+Snap. On Windows, with Windows 11 on ARM64.
 
 On web the package compiles, but the constructor throws. Check
 `DiscordProvider.isSupported` before creating it.
@@ -78,7 +79,7 @@ GameServices.provider<DiscordProvider>()?.joinRequests.listen((request) async {
 ```
 
 After `accept`, Discord sends the friend a game invite in their direct messages,
-and they join by pressing its button.
+and they join by pressing its button. After `reject`, Discord tells them nothing.
 
 `DiscordProvider(publicParty: true)` marks the party as public instead. Its
 effect on the button has not been checked.
