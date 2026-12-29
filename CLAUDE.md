@@ -49,6 +49,7 @@ packages/
   unified_game_services_epic
   unified_game_services_xbox_pc              # Xbox on PC (GDK); console TBD
   unified_game_services_gamejolt
+  unified_game_services_discord              # presence, invites and joins (IPC), desktop
 ```
 
 Dependency direction: facade → platform_interface ← each provider. Providers depend
@@ -66,7 +67,7 @@ extends. Conventions:
   `supports(cap)`; unsupported ops should throw `CapabilityNotSupportedException`.
 - Each provider declares a stable `String get providerId` (`steam`, `epic`,
   `game_center`, `google_play_rest`, `google_play_android`, `gamejolt`,
-  `playfab`); never derive it from `runtimeType`. There is no global platform
+  `playfab`, `discord`); never derive it from `runtimeType`. There is no global platform
   instance: providers are handed to the facade.
 - Errors are normalized into the `GameServiceException` hierarchy
   (`NotSignedIn`, `SignInFailed`, `CapabilityNotSupported`, `Network`,
@@ -275,6 +276,13 @@ Pure-Dart-reachable providers ship first:
   `package:jni`/`jnigen` (pure Dart) reach the Java SDK via JNI — the same
   approach `objective_c` uses for GameKit. "Native Android SDK banned" meant the
   *Flutter* path, not JNI.
+
+- **Discord** — local RPC over IPC (Unix socket, or a Windows named pipe through
+  `kernel32` FFI); no native library, no OAuth. Desktop-only with a web stub.
+  Advertises **presence** only: lobbies live in another provider and the facade's
+  `advertiseLobby` publishes them. Facts checked against a real client (limits,
+  secrets vs buttons, the real reject command) are in `docs/design/discord.md`.
+  The analyzer resolves the web stub, so tests import `src/discord_provider.dart`.
 
 - **Game Center** — Obj-C GameKit via `dart:ffi` + `package:objective_c` (pure
   Dart, no Flutter). Implemented: auth + achievements + leaderboards. macOS/iOS

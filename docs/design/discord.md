@@ -1,6 +1,6 @@
 # Discord provider: presence and lobby invites over IPC
 
-Status: approved, nothing implemented. Extends the Discord section of
+Status: implemented; see "Verified" for what was tried live. Extends the Discord section of
 [lobbies.md](lobbies.md).
 
 ## Intent
