@@ -15,6 +15,7 @@
   - Not covered: Workshop EULA (missing from the `steamworks` bindings).
 - `getUserNames`: display names for any Steam IDs, friends or not (for example the owners of Workshop items).
 - Fix: using a new `SteamProvider` after another one was disposed in the same process now throws a clear `PlatformOperationException` on the first call that needs Steam, instead of calling into a shut-down Steamworks SDK. The `steamworks` package cannot re-initialize.
+- Docs: the pubspec `documentation` URL now points to the Steam page of the website.
 
 ## 0.2.1
 

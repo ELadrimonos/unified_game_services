@@ -4,7 +4,7 @@ description: Steam provider for unified_game_services, backed by the pure-Dart s
 version: 0.3.0
 repository: https://github.com/ELadrimonos/unified_game_services
 homepage: https://gameservices.aprimo.dev
-documentation: https://docs.gameservices.aprimo.dev/steam
+documentation: https://gameservices.aprimo.dev/docs/providers/steam
 
 topics:
   - game-services
