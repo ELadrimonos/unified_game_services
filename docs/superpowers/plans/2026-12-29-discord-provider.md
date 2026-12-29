@@ -163,6 +163,7 @@ Stream<DiscordJoinRequest> get joinRequests; // on DiscordProvider, broadcast
 
 - [ ] **Step 1: Write failing tests**
   - `ACTIVITY_JOIN` emits `JoinRequestedEvent(joinToken: secret, providerId: 'discord')`.
+  - `the same token twice within 2 seconds emits one event`; after that it emits again.
   - `holds the latest join until events has a listener`, delivers it once, and drops it after 180 seconds.
   - `ACTIVITY_JOIN_REQUEST` emits a request; `accept` sends `SEND_ACTIVITY_JOIN_INVITE` with `user_id`; `reject` sends `CLOSE_ACTIVITY_JOIN_REQUEST`. A second reply throws `StateError`.
   - `ten rapid updates send at most 5 in 20 seconds and end on the last one`; every superseded call completes normally.

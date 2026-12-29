@@ -133,8 +133,17 @@ On 2026-12-29, Discord for macOS, with the application owner's account:
 - `CLOSE_ACTIVITY_REQUEST` is an invalid command. `CLOSE_ACTIVITY_JOIN_REQUEST`
   is recognised.
 
-Still open: accounts that are not app testers, the delivery of joins and
-requests, and everything on Windows and Linux.
+- An account that does not own the app can publish the activity and send a game
+  invite from a chat. Accepting it delivers `ACTIVITY_JOIN` with the full secret
+  to the other account's game. No OAuth on either side.
+- The join arrived twice in that test (double click or duplicate, unknown), so
+  the provider drops a repeated token within 2 seconds.
+- Two players publishing the same party id see "joined" instead of "Join".
+- Discord accepts the activity without an error even when the player's activity
+  sharing is off; the game cannot tell.
+
+Still open: "Ask to Join", closed-game launch, the length of a real PlayFab
+token, and everything on Windows and Linux.
 
 ## Verify first, against a real Discord client
 
