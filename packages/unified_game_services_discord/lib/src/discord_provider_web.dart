@@ -40,4 +40,8 @@ class DiscordProvider extends UnifiedGameServicesPlatform {
     DiscordAssets? assets,
     List<DiscordButton> buttons = const [],
   }) => throw UnsupportedError(_kWebError);
+
+  /// Always throws [UnsupportedError].
+  Future<void> registerLaunchCommand({String? command, int? steamAppId}) =>
+      throw UnsupportedError(_kWebError);
 }

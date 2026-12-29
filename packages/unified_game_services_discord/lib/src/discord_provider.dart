@@ -9,6 +9,7 @@ import 'discord_types.dart';
 import 'ipc/ipc_transport.dart';
 import 'ipc/platform_connector.dart';
 import 'ipc/rpc_client.dart';
+import 'launch_registration.dart';
 import 'send_limiter.dart';
 
 /// Discord rich presence, game invites and joins, through the Discord client
@@ -38,7 +39,7 @@ class DiscordProvider extends UnifiedGameServicesPlatform {
   /// Throws [UnsupportedError] outside desktop (see [isSupported]) and
   /// [ArgumentError] if [applicationId] is not a number of 17 to 20 digits.
   DiscordProvider({required String applicationId, bool publicParty = false})
-    : this._(applicationId, publicParty, connectPlatform);
+    : this._(applicationId, publicParty, () => connectPlatform());
 
   /// Creates a provider that reaches Discord through [connector].
   @visibleForTesting
@@ -322,6 +323,28 @@ class DiscordProvider extends UnifiedGameServicesPlatform {
       args: {'user_id': userId},
     );
   }
+
+  // ─── Launch ──────────────────────────────────────────────────────────────
+
+  /// Lets Discord start the game when the player accepts an invite while it is
+  /// closed. Discord-specific, not part of the unified interface.
+  ///
+  /// Registers the `discord-<application id>` protocol for the current user:
+  /// in the registry on Windows, and with a `.desktop` file on Linux. It runs
+  /// [command], or the Steam game [steamAppId], or by default the current
+  /// executable. Call it on every start, so it follows the game if it moves.
+  /// Once running, sign in and listen to [events] to get the join.
+  ///
+  /// Works without [signIn]. Throws [UnsupportedError] on macOS, where the app
+  /// declares the URL scheme in its `Info.plist`; [ArgumentError] if both
+  /// arguments are given or [command] is not a single line; and
+  /// [PlatformOperationException] if the registration fails.
+  Future<void> registerLaunchCommand({String? command, int? steamAppId}) =>
+      LaunchRegistration().register(
+        applicationId,
+        command: command,
+        steamAppId: steamAppId,
+      );
 
   // ─── Lifecycle ───────────────────────────────────────────────────────────
 

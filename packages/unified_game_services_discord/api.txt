@@ -23,6 +23,7 @@ package:unified_game_services_discord/unified_game_services_discord.dart:
     joinRequests (getter: Stream<DiscordJoinRequest>)
     providerId (getter: String)
     publicParty (getter: bool)
+    registerLaunchCommand (method: Future<void> Function({String? command, int? steamAppId}))
     setActivity (method: Future<void> Function(RichPresence, {DiscordAssets? assets, List<DiscordButton> buttons}))
 dart:async:
   Future (referenced)
@@ -33,6 +34,7 @@ dart:core:
   String (referenced)
   Uri (referenced)
   bool (referenced)
+  int (referenced)
 package:unified_game_services_platform_interface/src/models/player_profile.dart:
   PlayerProfile (referenced)
 package:unified_game_services_platform_interface/src/models/rich_presence.dart:
