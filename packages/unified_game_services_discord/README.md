@@ -10,7 +10,7 @@ there is no native library to ship and no login screen.
 
 | | Windows | Linux | macOS | Android, iOS, web |
 |---|---|---|---|---|
-| Presence, invites, joins | implemented, not yet tried | implemented, not yet tried | ✅ invites verified | not supported |
+| Presence, invites, joins | implemented, not yet tried | implemented, not yet tried | ✅ invites and Ask to Join verified | not supported |
 | Opening a closed game | implemented, not yet tried | implemented, not yet tried | through `Info.plist`, not yet tried | not supported |
 
 On web the package compiles, but the constructor throws. Check
@@ -75,7 +75,11 @@ GameServices.provider<DiscordProvider>()?.joinRequests.listen((request) async {
 });
 ```
 
-`DiscordProvider(publicParty: true)` marks the party as public instead.
+After `accept`, Discord sends the friend a game invite in their direct messages,
+and they join by pressing its button.
+
+`DiscordProvider(publicParty: true)` marks the party as public instead. Its
+effect on the button has not been checked.
 
 ### Opening a closed game
 

@@ -55,7 +55,8 @@ class DiscordJoinRequest {
   @internal
   DiscordJoinRequest(this.user, this._reply);
 
-  /// Lets [user] in: their game receives the published join token.
+  /// Lets [user] in: Discord sends them a game invite in the direct messages.
+  /// Their game receives the join token once they accept it.
   ///
   /// Throws [StateError] if the request was already answered.
   Future<void> accept() => _answer(true);

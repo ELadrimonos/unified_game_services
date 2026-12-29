@@ -142,25 +142,13 @@ On 2026-12-29, Discord for macOS, with the application owner's account:
 - Discord accepts the activity without an error even when the player's activity
   sharing is off; the game cannot tell.
 
-Still open: "Ask to Join", closed-game launch, the length of a real PlayFab
-token, and everything on Windows and Linux.
+- With `party.privacy: 0` the profile offers "Ask to Join". The request reaches
+  the host as `ACTIVITY_JOIN_REQUEST`. After `SEND_ACTIVITY_JOIN_INVITE` the
+  friend gets a game invite in the direct messages, and accepting it delivers
+  `ACTIVITY_JOIN`.
 
-## Verify first, against a real Discord client
-
-Needs an Application ID and two Discord accounts. Results may change this design.
-
-1. `SET_ACTIVITY` and the join subscriptions work without OAuth, and for users
-   who are not app testers. The RPC page says commands need authentication; the
-   official `discord-rpc` client source shows no auth step. **If non-testers are
-   blocked, stop and reconsider the Social SDK.**
-2. A real PlayFab connection string fits in 128 bytes. If not, games need a short
-   code that maps to it.
-3. Whether buttons can coexist with a join secret. Until proven, buttons are
-   left out while a lobby is advertised.
-4. The reject command name: docs say `CLOSE_ACTIVITY_REQUEST`, discord.js
-   reports `CLOSE_ACTIVITY_JOIN_REQUEST`.
-5. When Discord shows "Join" versus "Ask to Join" (party privacy).
-6. Closed-game launch on Windows, macOS and Linux.
+Still open: the button shown with `party.privacy: 1`, closed-game launch, the
+length of a real PlayFab token, and everything on Windows and Linux.
 
 ## Tests
 
