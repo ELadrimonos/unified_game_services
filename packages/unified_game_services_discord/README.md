@@ -11,7 +11,9 @@ there is no native library to ship and no login screen.
 | | Windows | Linux | macOS | Android, iOS, web |
 |---|---|---|---|---|
 | Presence, invites, joins | implemented, not yet tried | ✅ invites and Ask to Join verified | ✅ invites and Ask to Join verified | not supported |
-| Opening a closed game | implemented, not yet tried | implemented, not yet tried | through `Info.plist`, not yet tried | not supported |
+| Opening a closed game | implemented, not yet tried | ✅ verified | through `Info.plist`, not yet tried | not supported |
+
+On Linux this was checked with Discord's native package, not with Flatpak or Snap.
 
 On web the package compiles, but the constructor throws. Check
 `DiscordProvider.isSupported` before creating it.

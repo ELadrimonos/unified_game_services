@@ -152,12 +152,22 @@ On 2026-12-29, Discord for macOS, with the application owner's account:
   `ACTIVITY_JOIN`.
 
 Between Linux and macOS, one account on each: invites deliver the join in both
-directions, and "Ask to Join" from Linux to a macOS host works end to end. How
-Discord was installed on Linux was not recorded, so the Flatpak and Snap socket
-paths remain unverified.
+directions, and "Ask to Join" from Linux to a macOS host works end to end.
 
-Still open: rejecting a request, the button shown with `party.privacy: 1`,
-closed-game launch, the length of a real PlayFab token, and everything on
+On Linux, with the native Arch package (client 1.0.177, socket at
+`$XDG_RUNTIME_DIR/discord-ipc-0`):
+
+- Closed-game launch works. After `registerLaunchCommand`, pressing "Join" makes
+  Discord start the game. The join arrived before the game listened to `events`,
+  2 seconds after connecting, and was held until then.
+- With activity sharing off, a guest still receives joins, but nobody sees its
+  activity, not even on its own profile.
+- Vesktop, an unofficial client, accepts the handshake, the subscriptions and the
+  activity. Joins through it were not tried.
+
+Still open: rejecting a request, restarting Discord while the game runs, the
+button shown with `party.privacy: 1`, the length of a real PlayFab token, the
+Flatpak and Snap socket paths, closed-game launch on macOS, and everything on
 Windows.
 
 ## Tests
