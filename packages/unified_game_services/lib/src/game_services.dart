@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:unified_game_services_platform_interface/unified_game_services_platform_interface.dart';
 
+import 'lobby_advertisement.dart';
 import 'multi_provider_result.dart';
 import 'achievement_overview.dart';
 import 'unified_game_services_base.dart';
@@ -369,6 +370,12 @@ abstract final class GameServices {
   /// See [UnifiedGameServices.sendInvitation].
   static Future<void> sendInvitation(Lobby lobby, String userId) =>
       instance.sendInvitation(lobby, userId);
+
+  /// See [UnifiedGameServices.advertiseLobby].
+  static Future<LobbyAdvertisement> advertiseLobby(
+    Lobby lobby, {
+    required RichPresence presence,
+  }) => instance.advertiseLobby(lobby, presence: presence);
 
   // ─── Matchmaking ──────────────────────────────────────────────────────────
 

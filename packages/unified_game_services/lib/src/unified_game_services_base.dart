@@ -9,6 +9,7 @@ import 'package:unified_game_services_platform_interface/unified_game_services_p
 
 import 'multi_provider_result.dart';
 import 'achievement_overview.dart';
+import 'lobby_advertisement.dart';
 
 /// The app-facing entry point: one API over one or many game-service providers.
 ///
@@ -736,8 +737,17 @@ class UnifiedGameServices {
   }
 
   /// Leaves [lobby].
-  Future<void> leaveLobby(Lobby lobby) async =>
-      _lobbyOwner(lobby).leaveLobby(lobby.id);
+  ///
+  /// Also ends its [LobbyAdvertisement], if it is being advertised.
+  Future<void> leaveLobby(Lobby lobby) async {
+    await _lobbyOwner(lobby).leaveLobby(lobby.id);
+    final ad = _advertisement;
+    if (ad != null &&
+        ad.lobby.id == lobby.id &&
+        ad.lobby.providerId == lobby.providerId) {
+      await ad.stop();
+    }
+  }
 
   /// The current state of [lobby], or `null` if it no longer exists.
   Future<Lobby?> refreshLobby(Lobby lobby) async {
@@ -797,6 +807,44 @@ class UnifiedGameServices {
       throw CapabilityNotSupportedException(GameCapability.invitations);
     }
     await p.sendInvitation(lobby.id, userId);
+  }
+
+  LobbyAdvertiser? _advertisement;
+
+  /// Shows [lobby] in the player's presence so friends can join it from the
+  /// provider's own UI, and keeps the party size up to date.
+  ///
+  /// [presence] supplies the text; its party fields and join token are taken
+  /// from [lobby]. The presence goes to every provider with
+  /// [GameCapability.presence], which need not be the one that owns the lobby.
+  /// A friend who joins gets a [JoinRequestedEvent] whose token goes to
+  /// [joinLobby] on the lobby's provider.
+  ///
+  /// Only one lobby is advertised at a time: a new call replaces the previous
+  /// one. A provider that fails to publish does not throw; see
+  /// [LobbyAdvertisement.lastResult]. Throws [CapabilityNotSupportedException]
+  /// when no provider supports presence.
+  Future<LobbyAdvertisement> advertiseLobby(
+    Lobby lobby, {
+    required RichPresence presence,
+  }) async {
+    final owner = _lobbyOwner(lobby);
+    if (!supports(GameCapability.presence)) {
+      throw CapabilityNotSupportedException(GameCapability.presence);
+    }
+    // Only the owner's events: listening to the merged stream would count as a
+    // listener on providers that hold a join until the game listens.
+    final events = owner.events;
+    final previous = _advertisement?.detach();
+    final ad = _advertisement = LobbyAdvertiser(
+      lobby: lobby,
+      presence: presence,
+      publish: setPresence,
+      clear: clearPresence,
+      tag: (l) => _tagLobby(owner, l),
+    );
+    await ad.start(events, previous);
+    return ad;
   }
 
   // ─── Matchmaking ──────────────────────────────────────────────────────────
@@ -923,8 +971,10 @@ class UnifiedGameServices {
   /// if another fails; failures are reported in the result. Does not affect
   /// [GameServices.instance]; call [GameServices.reset] if this facade was the
   /// global one.
-  Future<MultiProviderOperationResult<void>> dispose() =>
-      _runAll('dispose', providers, (p) => p.dispose());
+  Future<MultiProviderOperationResult<void>> dispose() async {
+    await _advertisement?.stop();
+    return _runAll('dispose', providers, (p) => p.dispose());
+  }
 
   /// Runs [op] on every one of [targets] concurrently, capturing each outcome.
   Future<MultiProviderOperationResult<T>> _runAll<T>(

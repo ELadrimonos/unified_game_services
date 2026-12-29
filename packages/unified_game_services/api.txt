@@ -104,6 +104,7 @@ package:unified_game_services/unified_game_services.dart:
     maybeInstance (static getter: UnifiedGameServices?)
     primary (static getter: UnifiedGameServicesPlatform)
     providers (static getter: List<UnifiedGameServicesPlatform>)
+    advertiseLobby (static method: Future<LobbyAdvertisement> Function(Lobby, {required RichPresence presence}))
     cancelMatchmaking (static method: Future<MultiProviderOperationResult<void>> Function())
     clearPresence (static method: Future<MultiProviderOperationResult<void>> Function())
     createLobby (static method: Future<Lobby> Function({Map<String, String> data, LobbyKind kind, int maxMembers, Map<String, String> memberData, UnifiedGameServicesPlatform? on, LobbyVisibility visibility}))
@@ -232,6 +233,12 @@ package:unified_game_services/unified_game_services.dart:
     == (method: bool Function(Object))
     copyWith (method: Lobby Function({Map<String, String>? data, String? id, String? joinToken, LobbyKind? kind, int? maxMembers, int? memberCount, List<LobbyMember>? members, String? ownerId, String? providerId, LobbyVisibility? visibility}))
     toString (method: String Function())
+  LobbyAdvertisement (class extends Object, abstract, interface):
+    isActive (getter: bool)
+    lastResult (getter: MultiProviderOperationResult<void>)
+    lobby (getter: Lobby)
+    stop (method: Future<void> Function())
+    update (method: Future<void> Function(RichPresence))
   LobbyClosedEvent (class extends LobbyEvent):
     new (const constructor: LobbyClosedEvent Function({required Lobby lobby, required DateTime timestamp}))
     hashCode (getter: int)
@@ -419,6 +426,7 @@ package:unified_game_services/unified_game_services.dart:
     events (getter: Stream<GameServiceEvent>)
     primary (getter: UnifiedGameServicesPlatform)
     providers (getter: List<UnifiedGameServicesPlatform>)
+    advertiseLobby (method: Future<LobbyAdvertisement> Function(Lobby, {required RichPresence presence}))
     cancelMatchmaking (method: Future<MultiProviderOperationResult<void>> Function())
     clearPresence (method: Future<MultiProviderOperationResult<void>> Function())
     createLobby (method: Future<Lobby> Function({Map<String, String> data, LobbyKind kind, int maxMembers, Map<String, String> memberData, UnifiedGameServicesPlatform? on, LobbyVisibility visibility}))
