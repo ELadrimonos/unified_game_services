@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:unified_game_services_platform_interface/unified_game_services_platform_interface.dart';
 
+import 'throttled_exception.dart';
+
 /// A thin client for the PlayFab Client API.
 ///
 /// PlayFab is keyed by a public `titleId`; every request goes to
@@ -153,10 +155,20 @@ class PlayFabClient {
           map?['error'] as String? ??
           'PlayFab $endpoint returned HTTP ${res.statusCode}.';
       final errorCode = map?['errorCode'];
-      throw PlatformOperationException(
-        message,
-        code: errorCode == null ? null : '$errorCode',
-      );
+      final code = errorCode == null ? null : '$errorCode';
+      if (res.statusCode == 429) {
+        final seconds =
+            map?['retryAfterSeconds'] ??
+            num.tryParse(res.headers['retry-after'] ?? '');
+        throw ThrottledException(
+          message,
+          code: code,
+          retryAfter: seconds is num
+              ? Duration(milliseconds: (seconds * 1000).ceil())
+              : null,
+        );
+      }
+      throw PlatformOperationException(message, code: code);
     }
     if (map == null || map['data'] is! Map) {
       throw PlatformOperationException(

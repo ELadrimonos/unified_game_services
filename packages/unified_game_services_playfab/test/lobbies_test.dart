@@ -43,6 +43,20 @@ typedef _Call = ({
         400,
       );
     }
+    if (data is ({int retryAfter})) {
+      return http.Response(
+        jsonEncode({
+          'code': 429,
+          'status': 'TooManyRequests',
+          'error': 'APIClientRequestRateLimitExceeded',
+          'errorCode': 1199,
+          'errorMessage':
+              'The client has exceeded the maximum API request rate',
+          'retryAfterSeconds': data.retryAfter,
+        }),
+        429,
+      );
+    }
     return http.Response(
       jsonEncode({'code': 200, 'status': 'OK', 'data': data}),
       200,
@@ -444,5 +458,31 @@ void main() {
     await s.p.pollLobbies(); // nothing watched any more
     await Future<void>.delayed(Duration.zero);
     expect(events, isEmpty);
+  });
+
+  test('polling waits as long as PlayFab asks when throttled', () async {
+    final s = await signedIn();
+    final events = <GameServiceEvent>[];
+    s.p.events.listen(events.add);
+    int requests() =>
+        s.calls.where((c) => c.uri.path == '/Lobby/GetLobby').length;
+
+    s.stubs['/Lobby/CreateLobby'] = {'LobbyId': 'L1', 'ConnectionString': 'c'};
+    s.stubs['/Lobby/GetLobby'] = {'Lobby': _lobbyJson()};
+    await s.p.createLobby();
+
+    s.stubs['/Lobby/GetLobby'] = (retryAfter: 1);
+    await s.p.pollLobbies();
+    final whenThrottled = requests();
+    s.stubs['/Lobby/GetLobby'] = {
+      'Lobby': _lobbyJson(members: ['ME', 'B']),
+    };
+    await s.p.pollLobbies();
+    expect(requests(), whenThrottled, reason: 'must not ask while throttled');
+
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    await s.p.pollLobbies();
+    await Future<void>.delayed(Duration.zero);
+    expect(events.whereType<LobbyMemberJoinedEvent>(), hasLength(1));
   });
 }

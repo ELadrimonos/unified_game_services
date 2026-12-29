@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fix: lobby events stopped arriving after about half a minute, because polling
+  every 5 seconds exceeds PlayFab's rate limit and the errors were ignored.
+  Polling now waits as long as PlayFab asks when it throttles a player.
+- `lobbyPollInterval` defaults to 12 seconds instead of 5.
+
 ## 0.2.1
 
 - Docs: point the pubspec `documentation` URL to the PlayFab page.
