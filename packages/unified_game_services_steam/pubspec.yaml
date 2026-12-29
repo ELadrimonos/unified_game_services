@@ -1,10 +1,10 @@
 name: unified_game_services_steam
 resolution: workspace
 description: Steam provider for unified_game_services, backed by the pure-Dart steamworks FFI bindings.
-version: 0.2.1
+version: 0.3.0
 repository: https://github.com/ELadrimonos/unified_game_services
 homepage: https://gameservices.aprimo.dev
-documentation: https://docs.gameservices.aprimo.dev/steam
+documentation: https://gameservices.aprimo.dev/docs/providers/steam
 
 topics:
   - game-services

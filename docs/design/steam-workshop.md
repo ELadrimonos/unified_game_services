@@ -1,6 +1,6 @@
 # Steam Workshop (`ISteamUGC`) for `unified_game_services_steam`
 
-Status: **implemented** in `unified_game_services_steam` (unreleased; see its
+Status: **implemented** in `unified_game_services_steam` 0.3.0 (see its
 CHANGELOG). Verified live against appId 480 on macOS arm64 and Windows (x64 build
 emulated on ARM64), and on Linux x64 before the API was grouped in
 `SteamProvider.workshop` (not re-run since). Not verified: offline behavior, the
@@ -229,7 +229,7 @@ Version: minor bump (additive API).
   **Answered:** a guard here; the upstream report is still open.
 - Should the package offer a no-Steam folder reader, or does the app keep its own?
   **Still open;** the package has none.
-- Version number of the release. The plan proposed 0.3.0. **Still open.**
+- Version number of the release. **Answered:** 0.3.0.
 
 ## Implementation notes (what was built, and where it differs from the plan)
 
@@ -301,4 +301,4 @@ Version: minor bump (additive API).
 - **Still open:** offline behavior, the cursor query variant (not exposed), votes and
   item dependencies on items the account does not own (not run live, to avoid
   changing other people's items), upstream report of the dispatcher leak and
-  `_instance` issues, the release version number.
+  `_instance` issues.

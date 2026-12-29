@@ -13,7 +13,7 @@ description: >-
 1. Ask which backend, target platforms, authentication mechanism, and operations
    the app needs. Identify the backend's real semantics before advertising support.
 2. Keep the provider package pure Dart. Depend on
-   `unified_game_services_platform_interface: ^0.2.0`; do not depend on the
+   `unified_game_services_platform_interface: ^0.2.1`; do not depend on the
    facade, another provider, Flutter, or platform channels. Native integrations
    can use FFI, conditional exports, and host-supplied runtime resources.
 3. Extend `UnifiedGameServicesPlatform`, not `implements`. Let the constructor

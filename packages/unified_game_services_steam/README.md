@@ -112,7 +112,7 @@ per-platform bindings from SDK 1.64 with [`tool/README.md`](tool/README.md) and 
 ```yaml
 dependencies:
   unified_game_services: ^0.2.2
-  unified_game_services_steam: ^0.2.1
+  unified_game_services_steam: ^0.3.0
 ```
 
 ## Usage
@@ -250,8 +250,8 @@ the recommended path for "log in / link with Steam" against your own service.
 
 `SteamProvider.workshop` (a `SteamWorkshop`) wraps Steam's `ISteamUGC` API:
 browse, subscribe, download and publish. It is specific to Steam and not part of
-the unified interface. The Workshop API and `getUserNames` were added after
-0.2.1; see the [changelog](CHANGELOG.md).
+the unified interface. The Workshop API and `getUserNames` need version
+0.3.0 or later.
 
 Local reads are synchronous; anything that talks to Steam returns a `Future`.
 The examples below use this variable:
