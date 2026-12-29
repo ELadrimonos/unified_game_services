@@ -19,7 +19,29 @@ class LobbyOwner extends UnifiedGameServicesPlatform
   Stream<GameServiceEvent> get events => controller.stream;
 
   @override
+  Future<PlayerProfile?> signIn() async => null;
+
+  @override
   Future<void> leaveLobby(String lobbyId) async {}
+
+  /// What the calls returning a lobby answer. They emit no event, like PlayFab
+  /// and Steam when the change is the caller's own.
+  Lobby? answer;
+
+  @override
+  Future<Lobby?> getLobby(String lobbyId) async => answer;
+
+  @override
+  Future<Lobby> updateLobby(
+    String lobbyId, {
+    Map<String, String?>? data,
+    LobbyVisibility? visibility,
+    int? maxMembers,
+  }) async => answer!;
+
+  @override
+  Future<Lobby> setMemberData(String id, Map<String, String?> data) async =>
+      answer!;
 
   @override
   Future<void> dispose() async => disposed = true;
@@ -50,8 +72,12 @@ class PresenceProvider extends UnifiedGameServicesPlatform
   Stream<GameServiceEvent> get events => controller.stream;
 
   @override
+  Future<PlayerProfile?> signIn() async => null;
+
+  @override
   Future<void> setPresence(RichPresence presence) async {
-    await gate?.future;
+    // Like Discord, publishes in call order unless it is slow.
+    if (gate case final gate?) await gate.future;
     if (error case final e?) throw e;
     log.add(presence);
   }
@@ -227,6 +253,63 @@ void main() {
     await pumpEventQueue();
     expect(ad.lastResult.allSucceeded, isTrue);
     expect(presence.log.single?.partySize, 2);
+  });
+
+  test("follows the game's own calls, which emit no event", () async {
+    final ad = await services.advertiseLobby(lobbyWith(4), presence: inLobby);
+    owner.answer = lobbyWith(4, maxMembers: 8);
+    await services.updateLobby(ad.lobby, maxMembers: 8);
+    await pumpEventQueue();
+    expect(presence.log.last?.partyMax, 8);
+    owner.answer = lobbyWith(5, maxMembers: 8);
+    await services.setMemberData(ad.lobby, {'ready': 'true'});
+    await pumpEventQueue();
+    expect(presence.log.last?.partySize, 5);
+    owner.answer = lobbyWith(6, maxMembers: 8);
+    await services.refreshLobby(ad.lobby);
+    await pumpEventQueue();
+    expect(presence.log.last?.partySize, 6);
+  });
+
+  test('closing does not wipe a presence the game set meanwhile', () async {
+    const menu = RichPresence(state: 'In menu');
+    await services.advertiseLobby(lobbyWith(1), presence: inLobby);
+    owner.controller.stream.listen((_) => services.setPresence(menu));
+    owner.controller.add(LobbyClosedEvent(lobby: lobbyWith(0), timestamp: now));
+    await pumpEventQueue();
+    expect(presence.log.last, menu);
+  });
+
+  test('stop clears again once the lobby replaced that presence', () async {
+    final ad = await services.advertiseLobby(lobbyWith(1), presence: inLobby);
+    await services.setPresence(const RichPresence(state: 'Paused'));
+    join(lobbyWith(2));
+    await pumpEventQueue();
+    await ad.stop();
+    expect(presence.log.last, isNull);
+  });
+
+  test('a custom join token survives lobby changes', () async {
+    await services.advertiseLobby(
+      lobbyWith(1),
+      presence: inLobby,
+      joinToken: 'short',
+    );
+    join(lobbyWith(2));
+    await pumpEventQueue();
+    expect(presence.log.map((p) => p?.joinToken), ['short', 'short']);
+  });
+
+  test('signing in publishes a lobby that could not be shown', () async {
+    presence.error = const NotSignedInException();
+    final ad = await services.advertiseLobby(lobbyWith(1), presence: inLobby);
+    expect(presence.log, isEmpty);
+    presence.error = null;
+    await services.signIn();
+    expect(presence.log.single?.partyId, 'L1');
+    await ad.stop();
+    await services.signIn();
+    expect(presence.log.last, isNull);
   });
 
   test('never listens to providers that do not own the lobby', () async {

@@ -68,6 +68,9 @@ class DiscordJoinRequest {
   Future<void> _answer(bool accepted) {
     if (_answered) throw StateError('The join request was already answered.');
     _answered = true;
-    return _reply(accepted);
+    return _reply(accepted).onError<Object>((error, stackTrace) {
+      _answered = false; // So the game can try again.
+      Error.throwWithStackTrace(error, stackTrace);
+    });
   }
 }

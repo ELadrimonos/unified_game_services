@@ -11,7 +11,8 @@ import 'multi_provider_result.dart';
 /// the provider's own UI.
 ///
 /// Created by [UnifiedGameServices.advertiseLobby]. While [isActive] it follows
-/// the lobby's events and republishes the presence when the party changes. It
+/// the lobby, through its events and the facade calls that return it, and
+/// republishes the presence when the party changes. It
 /// ends when [stop] is called, the lobby closes, the player leaves it through
 /// the facade, another lobby is advertised, or the facade is disposed.
 abstract interface class LobbyAdvertisement {
@@ -31,7 +32,8 @@ abstract interface class LobbyAdvertisement {
   /// come from [lobby]. Does nothing once the advertisement has ended.
   Future<void> update(RichPresence presence);
 
-  /// Stops advertising and clears the presence.
+  /// Stops advertising and clears the presence, unless the game has replaced it
+  /// with its own `setPresence` or `clearPresence` since the last publication.
   ///
   /// Does nothing if the advertisement has already ended, so it never clears
   /// the presence of a newer one.
@@ -43,6 +45,7 @@ class LobbyAdvertiser implements LobbyAdvertisement {
   LobbyAdvertiser({
     required this._lobby,
     required this._presence,
+    required this._joinToken,
     required this._publish,
     required this._clear,
     required this._tag,
@@ -53,9 +56,13 @@ class LobbyAdvertiser implements LobbyAdvertisement {
   final Future<MultiProviderOperationResult<void>> Function() _clear;
   final Lobby Function(Lobby) _tag;
 
+  /// Published instead of the lobby's own token, if given.
+  final String? _joinToken;
+
   Lobby _lobby;
   RichPresence _presence;
   RichPresence? _published;
+  var _replaced = false;
   StreamSubscription<GameServiceEvent>? _events;
 
   /// Publications run one at a time, so a slow one never lands after a newer.
@@ -95,7 +102,28 @@ class LobbyAdvertiser implements LobbyAdvertisement {
   @override
   Future<void> stop() async {
     if (!isActive) return;
-    await (_queue = detach().then((_) async => lastResult = await _clear()));
+    await (_queue = detach().then((_) async {
+      if (!_replaced) lastResult = await _clear();
+    }));
+  }
+
+  /// The game published or cleared the presence itself.
+  void presenceReplaced() => _replaced = true;
+
+  /// Takes over a newer state of the lobby, already tagged.
+  void lobbyChanged(Lobby lobby) {
+    if (!isActive || !isFor(lobby)) return;
+    _lobby = lobby;
+    unawaited(_refresh());
+  }
+
+  /// Whether [lobby] is the advertised one.
+  bool isFor(Lobby lobby) =>
+      lobby.id == _lobby.id && lobby.providerId == _lobby.providerId;
+
+  /// Publishes again, for providers that have just signed in.
+  Future<void> republish() async {
+    if (isActive && !_replaced) await _refresh(force: true);
   }
 
   void _onEvent(GameServiceEvent event) {
@@ -109,6 +137,7 @@ class LobbyAdvertiser implements LobbyAdvertisement {
       _queue = _queue.then((_) async {
         final next = _compose();
         if (!force && (!isActive || next == _published)) return;
+        _replaced = false;
         lastResult = await _publish(next);
         // A failed publication is retried by the next event.
         _published = lastResult.allSucceeded ? next : null;
@@ -118,6 +147,6 @@ class LobbyAdvertiser implements LobbyAdvertisement {
     partyId: _lobby.id,
     partySize: _lobby.size,
     partyMax: _lobby.maxMembers,
-    joinToken: _lobby.joinToken,
+    joinToken: _joinToken ?? _lobby.joinToken,
   );
 }

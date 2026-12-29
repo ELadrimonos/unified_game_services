@@ -167,11 +167,18 @@ class UnifiedGameServices {
   /// `providerId`), or `null` if the provider yields no profile. Not
   /// capability-gated; failures such as [SignInFailedException] are returned
   /// in the result, not thrown.
-  Future<MultiProviderOperationResult<PlayerProfile?>> signIn() => _runAll(
-    'signIn',
-    providers,
-    (p) async => (await p.signIn())?.copyWith(providerId: p.providerId),
-  );
+  ///
+  /// A lobby being advertised (see [advertiseLobby]) is published again, so it
+  /// reaches providers that were not signed in before.
+  Future<MultiProviderOperationResult<PlayerProfile?>> signIn() async {
+    final result = await _runAll(
+      'signIn',
+      providers,
+      (p) async => (await p.signIn())?.copyWith(providerId: p.providerId),
+    );
+    await _advertisement?.republish();
+    return result;
+  }
 
   /// Signs out of every provider, concurrently.
   ///
@@ -620,6 +627,13 @@ class UnifiedGameServices {
   /// Throws [CapabilityNotSupportedException] when none does.
   Future<MultiProviderOperationResult<void>> setPresence(
     RichPresence presence,
+  ) {
+    _advertisement?.presenceReplaced();
+    return _publishPresence(presence);
+  }
+
+  Future<MultiProviderOperationResult<void>> _publishPresence(
+    RichPresence presence,
   ) => _fanOut(
     GameCapability.presence,
     'setPresence',
@@ -629,7 +643,12 @@ class UnifiedGameServices {
   /// Clears the published presence on every provider that supports it.
   ///
   /// Throws [CapabilityNotSupportedException] when none does.
-  Future<MultiProviderOperationResult<void>> clearPresence() => _fanOut(
+  Future<MultiProviderOperationResult<void>> clearPresence() {
+    _advertisement?.presenceReplaced();
+    return _clearPresence();
+  }
+
+  Future<MultiProviderOperationResult<void>> _clearPresence() => _fanOut(
     GameCapability.presence,
     'clearPresence',
     (p) => p.clearPresence(),
@@ -742,18 +761,14 @@ class UnifiedGameServices {
   Future<void> leaveLobby(Lobby lobby) async {
     await _lobbyOwner(lobby).leaveLobby(lobby.id);
     final ad = _advertisement;
-    if (ad != null &&
-        ad.lobby.id == lobby.id &&
-        ad.lobby.providerId == lobby.providerId) {
-      await ad.stop();
-    }
+    if (ad != null && ad.isFor(lobby)) await ad.stop();
   }
 
   /// The current state of [lobby], or `null` if it no longer exists.
   Future<Lobby?> refreshLobby(Lobby lobby) async {
     final p = _lobbyOwner(lobby);
     final fresh = await p.getLobby(lobby.id);
-    return fresh == null ? null : _tagLobby(p, fresh);
+    return fresh == null ? null : _changedLobby(p, fresh);
   }
 
   /// Searches public lobbies on [on] (default: the first provider with
@@ -782,7 +797,7 @@ class UnifiedGameServices {
     int? maxMembers,
   }) async {
     final p = _lobbyOwner(lobby);
-    return _tagLobby(
+    return _changedLobby(
       p,
       await p.updateLobby(
         lobby.id,
@@ -797,7 +812,7 @@ class UnifiedGameServices {
   /// the key.
   Future<Lobby> setMemberData(Lobby lobby, Map<String, String?> data) async {
     final p = _lobbyOwner(lobby);
-    return _tagLobby(p, await p.setMemberData(lobby.id, data));
+    return _changedLobby(p, await p.setMemberData(lobby.id, data));
   }
 
   /// Invites [userId] to [lobby].
@@ -811,6 +826,14 @@ class UnifiedGameServices {
 
   LobbyAdvertiser? _advertisement;
 
+  /// Tags [lobby], just returned by [p], and passes it to the advertisement:
+  /// providers may not emit an event for the caller's own changes.
+  Lobby _changedLobby(UnifiedGameServicesPlatform p, Lobby lobby) {
+    final tagged = _tagLobby(p, lobby);
+    _advertisement?.lobbyChanged(tagged);
+    return tagged;
+  }
+
   /// Shows [lobby] in the player's presence so friends can join it from the
   /// provider's own UI, and keeps the party size up to date.
   ///
@@ -820,6 +843,10 @@ class UnifiedGameServices {
   /// A friend who joins gets a [JoinRequestedEvent] whose token goes to
   /// [joinLobby] on the lobby's provider.
   ///
+  /// [joinToken] is published instead of the lobby's own token, for providers
+  /// that limit its length (Discord: 128 characters). The game then maps it
+  /// back before calling [joinLobby].
+  ///
   /// Only one lobby is advertised at a time: a new call replaces the previous
   /// one. A provider that fails to publish does not throw; see
   /// [LobbyAdvertisement.lastResult]. Throws [CapabilityNotSupportedException]
@@ -827,6 +854,7 @@ class UnifiedGameServices {
   Future<LobbyAdvertisement> advertiseLobby(
     Lobby lobby, {
     required RichPresence presence,
+    String? joinToken,
   }) async {
     final owner = _lobbyOwner(lobby);
     if (!supports(GameCapability.presence)) {
@@ -839,8 +867,9 @@ class UnifiedGameServices {
     final ad = _advertisement = LobbyAdvertiser(
       lobby: lobby,
       presence: presence,
-      publish: setPresence,
-      clear: clearPresence,
+      joinToken: joinToken,
+      publish: _publishPresence,
+      clear: _clearPresence,
       tag: (l) => _tagLobby(owner, l),
     );
     await ad.start(events, previous);

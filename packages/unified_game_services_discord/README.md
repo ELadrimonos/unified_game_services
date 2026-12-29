@@ -113,9 +113,10 @@ await discord.setActivity(
 
 ## Limits
 
-- **Join tokens hold 128 characters.** A longer one throws `ArgumentError`. If
-  your lobby provider's tokens are longer, publish a short code that your server
-  maps to the token.
+- **Join tokens hold 128 characters.** With a longer one Discord shows nothing:
+  `setPresence` and `advertiseLobby` report an `ArgumentError` in their result
+  (`lastResult`). Pass `advertiseLobby(..., joinToken: code)` with a short code
+  that your server maps to the real token.
 - **No buttons while people can join.** Discord rejects both together, so the
   buttons are left out.
 - **5 updates per 20 seconds.** Faster ones collapse into the latest.

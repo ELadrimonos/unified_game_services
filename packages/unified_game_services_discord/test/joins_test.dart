@@ -123,6 +123,25 @@ void main() {
       });
     });
 
+    test('a failed answer can be repeated', () {
+      asked((async) {
+        discord.errors['SEND_ACTIVITY_JOIN_INVITE'] = (code: 1, message: 'x');
+        Object? error;
+        request.accept().then<void>(
+          (_) {},
+          onError: (Object e) {
+            error = e;
+          },
+        );
+        async.flushMicrotasks();
+        expect(error, isA<PlatformOperationException>());
+        discord.errors.clear();
+        request.accept();
+        async.flushMicrotasks();
+        expect(discord.commands('SEND_ACTIVITY_JOIN_INVITE'), hasLength(2));
+      });
+    });
+
     test('reject closes the request; it can only be answered once', () {
       asked((async) {
         request.reject();

@@ -375,7 +375,9 @@ abstract final class GameServices {
   static Future<LobbyAdvertisement> advertiseLobby(
     Lobby lobby, {
     required RichPresence presence,
-  }) => instance.advertiseLobby(lobby, presence: presence);
+    String? joinToken,
+  }) =>
+      instance.advertiseLobby(lobby, presence: presence, joinToken: joinToken);
 
   // ─── Matchmaking ──────────────────────────────────────────────────────────
 
