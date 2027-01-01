@@ -106,12 +106,12 @@ What each provider advertises today:
 | Epic | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | | | ✓ |
 | GameJolt | ✓ | ✓ | | ✓ | ✓ | | | | | |
 | PlayFab | | ✓ | ✓ | ✓ | ✓ | | ✓ | | | |
-| Discord | | | | | | ✓ | | from Discord¹ | | |
+| Discord | | | | | | ✓ | | ✓¹ | | |
 | Game Center | ✓ | ✓ | | | | | | | | |
 | Google Play (Android) | ✓ | ✓ | | | | | | | ✓ | |
 | Google Play (REST) | ✓ | ✓ | | | | | | | | |
 
-¹ Players invite friends from the Discord app itself, and the game receives the
+¹ Only from the Discord app: players invite friends there, and the game receives the
 join as a `JoinRequestedEvent`. Discord does not advertise
 `GameCapability.invitations`, because that one covers `sendInvitation`: the game
 sending the invite, which Discord only allows with its approval.

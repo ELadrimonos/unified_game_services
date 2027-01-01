@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs: shorten the Discord invitations cell in the capabilities table.
+
 ## 0.2.3+1
 
 - Docs: explain in the capabilities table that Discord invites are sent from the
