@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Docs: explain in the capabilities table that Discord invites are sent from the
+  Discord app.
+
 ## 0.2.3
 
 - `advertiseLobby(lobby, presence: ...)` publishes a lobby in the player's

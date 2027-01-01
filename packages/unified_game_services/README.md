@@ -106,10 +106,15 @@ What each provider advertises today:
 | Epic | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | | | ✓ |
 | GameJolt | ✓ | ✓ | | ✓ | ✓ | | | | | |
 | PlayFab | | ✓ | ✓ | ✓ | ✓ | | ✓ | | | |
-| Discord | | | | | | ✓ | | | | |
+| Discord | | | | | | ✓ | | from Discord¹ | | |
 | Game Center | ✓ | ✓ | | | | | | | | |
 | Google Play (Android) | ✓ | ✓ | | | | | | | ✓ | |
 | Google Play (REST) | ✓ | ✓ | | | | | | | | |
+
+¹ Players invite friends from the Discord app itself, and the game receives the
+join as a `JoinRequestedEvent`. Discord does not advertise
+`GameCapability.invitations`, because that one covers `sendInvitation`: the game
+sending the invite, which Discord only allows with its approval.
 
 `overlays` (the native achievements and leaderboards screens) is only on Google
 Play Android today, and `matchmaking` has no provider yet; calling an
