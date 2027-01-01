@@ -1,8 +1,8 @@
 # Lobbies & matchmaking (design for 0.3.0)
 
 Status: implemented for core, PlayFab and Steam (Steam verified on Linux, PlayFab
-only against recorded request shapes). Not done: the Discord IPC provider,
-Epic lobbies, `PlayFabLogin` for cross-store login, and matchmaking.
+only against recorded request shapes). The Discord IPC provider
+is in [discord.md](discord.md). Not done: Epic lobbies, `PlayFabLogin` for cross-store login, and matchmaking.
 
 SDK details (Steam, EOS, Discord, PlayFab) are written from memory and must be
 checked against each SDK's docs before implementing a provider.

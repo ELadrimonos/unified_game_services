@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `ProviderId.discord`.
+
 ## 0.2.2
 
 - Docs: point the pubspec `documentation` URL to the custom provider guide.

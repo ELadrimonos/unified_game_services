@@ -1,0 +1,43 @@
+environment:
+  sdk: ^3.12.0
+package:unified_game_services_discord/unified_game_services_discord.dart:
+  DiscordAssets (class extends Object):
+    new (const constructor: DiscordAssets Function({String? largeImage, String? largeText, String? smallImage, String? smallText}))
+    largeImage (getter: String?)
+    largeText (getter: String?)
+    smallImage (getter: String?)
+    smallText (getter: String?)
+  DiscordButton (class extends Object):
+    new (const constructor: DiscordButton Function({required String label, required Uri url}))
+    label (getter: String)
+    url (getter: Uri)
+  DiscordJoinRequest (class extends Object):
+    new (constructor: DiscordJoinRequest Function(PlayerProfile, Future<void> Function(bool)), internal)
+    user (getter: PlayerProfile)
+    accept (method: Future<void> Function())
+    reject (method: Future<void> Function())
+  DiscordProvider (class extends UnifiedGameServicesPlatform):
+    isSupported (static getter: bool)
+    new (constructor: DiscordProvider Function({required String applicationId, bool publicParty}))
+    applicationId (getter: String)
+    joinRequests (getter: Stream<DiscordJoinRequest>)
+    providerId (getter: String)
+    publicParty (getter: bool)
+    registerLaunchCommand (method: Future<void> Function({String? command, int? steamAppId}))
+    setActivity (method: Future<void> Function(RichPresence, {DiscordAssets? assets, List<DiscordButton> buttons}))
+dart:async:
+  Future (referenced)
+  Stream (referenced)
+dart:core:
+  List (referenced)
+  Object (referenced)
+  String (referenced)
+  Uri (referenced)
+  bool (referenced)
+  int (referenced)
+package:unified_game_services_platform_interface/src/models/player_profile.dart:
+  PlayerProfile (referenced)
+package:unified_game_services_platform_interface/src/models/rich_presence.dart:
+  RichPresence (referenced)
+package:unified_game_services_platform_interface/src/platform_interface/platform_interface.dart:
+  UnifiedGameServicesPlatform (referenced)

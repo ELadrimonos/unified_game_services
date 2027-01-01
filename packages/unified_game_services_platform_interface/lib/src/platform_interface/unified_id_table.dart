@@ -52,6 +52,9 @@ abstract final class ProviderId {
   /// The id of the PlayFab provider.
   static const String playFab = 'playfab';
 
+  /// The id of the Discord provider.
+  static const String discord = 'discord';
+
   /// The id of the Xbox (PC) provider.
   static const String xboxPc = 'xbox_pc';
 }
