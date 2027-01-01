@@ -1,6 +1,6 @@
 ---
 name: unified-game-services-epic-setup
-description: Configure unified_game_services_epic 0.2.0 with the EOS desktop runtime, Developer Portal credentials, Device ID or Epic Account Services authentication, and facade wiring. Use when adding Epic Games support or diagnosing EOS loading, login, permissions, lifecycle, or cloud-save setup.
+description: Configure unified_game_services_epic 0.2.1 with the EOS desktop runtime, Developer Portal credentials, Device ID or Epic Account Services authentication, and facade wiring. Use when adding Epic Games support or diagnosing EOS loading, login, permissions, lifecycle, or cloud-save setup.
 ---
 
 # Epic Games / EOS setup
@@ -12,9 +12,9 @@ These instructions are self-contained; no package-relative resources are needed.
 
 ## 1. Confirm the host and runtime
 
-- Require Dart `^3.12.0`. Add `unified_game_services_epic: ^0.2.0` and
-  `unified_game_services: ^0.2.2` to the host's dependencies for facade use.
-  Add `unified_game_services_platform_interface: ^0.2.1` if importing its models.
+- Require Dart `^3.12.0`. Add `unified_game_services_epic: ^0.2.1` and
+  `unified_game_services: ^0.2.3` to the host's dependencies for facade use.
+  Add `unified_game_services_platform_interface: ^0.2.3` if importing its models.
 - Target Windows, macOS or Linux. Check `EpicProvider.isSupported` before
   construction. Web imports are safe but construction throws `UnsupportedError`;
   Android/iOS construction also throws. Do not include Epic in those providers.

@@ -6,6 +6,7 @@
 /// [UnsupportedError], so importing the package never breaks a web build.
 library;
 
-export 'src/discord_provider_web.dart'
-    if (dart.library.io) 'src/discord_provider.dart';
+// The real provider is the default so that dartdoc documents it, not the stub.
+export 'src/discord_provider.dart'
+    if (dart.library.js_interop) 'src/discord_provider_web.dart';
 export 'src/discord_types.dart';

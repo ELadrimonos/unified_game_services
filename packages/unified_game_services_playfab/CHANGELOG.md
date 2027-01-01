@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
 - Fix: lobby events stopped arriving after about half a minute, because polling
   every 5 seconds exceeds PlayFab's rate limit and the errors were ignored.

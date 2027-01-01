@@ -29,7 +29,7 @@ On web the package compiles, but the constructor throws. Check
 
 ```yaml
 dependencies:
-  unified_game_services: ^0.2.2
+  unified_game_services: ^0.2.3
   unified_game_services_discord: ^0.1.0
 ```
 

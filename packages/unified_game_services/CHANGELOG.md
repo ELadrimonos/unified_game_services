@@ -1,10 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.2.3+2
+
+- Docs: shorten the Discord invitations cell in the capabilities table.
+
+## 0.2.3+1
+
+- Docs: explain in the capabilities table that Discord invites are sent from the
+  Discord app.
+
+## 0.2.3
 
 - `advertiseLobby(lobby, presence: ...)` publishes a lobby in the player's
   presence and keeps the party size in step with it. Returns a
   `LobbyAdvertisement` with `update` and `stop`.
+- Docs: list the Discord provider.
 
 ## 0.2.2
 

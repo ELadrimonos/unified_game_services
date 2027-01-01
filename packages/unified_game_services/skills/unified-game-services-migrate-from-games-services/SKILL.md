@@ -1,7 +1,7 @@
 ---
 name: unified-game-services-migrate-from-games-services
 description: >-
-  Use when migrating a Flutter game from games_services to unified_game_services 0.2.2:
+  Use when migrating a Flutter game from games_services to unified_game_services 0.2.3:
   translating callsites for GameAuth, Player, Achievements, Leaderboards, and SaveGame,
   replacing inline platform IDs with unified identifier tables, adapting error handling
   to MultiProviderOperationResult, or converting Cloud Save strings to binary data.
@@ -36,9 +36,9 @@ For detailed callsite-by-callsite translation tables and data model differences,
 
 ```yaml
 dependencies:
-  unified_game_services: ^0.2.2
-  unified_game_services_google_play_android: ^0.2.0
-  unified_game_services_game_center: ^0.2.0
+  unified_game_services: ^0.2.3
+  unified_game_services_google_play_android: ^0.2.1
+  unified_game_services_game_center: ^0.2.1
 ```
 
 2. Replace per-call platform IDs with a single centralized mapping table initialized at app startup (e.g. in `main.dart` or composition root):

@@ -22,10 +22,10 @@ Upgrading from 0.1? See [`MIGRATION.md`](MIGRATION.md).
 
 ```yaml
 dependencies:
-  unified_game_services: ^0.2.2
+  unified_game_services: ^0.2.3
   # plus the provider(s) you need:
   unified_game_services_steam: ^0.3.0
-  unified_game_services_gamejolt: ^0.2.0
+  unified_game_services_gamejolt: ^0.2.1
 ```
 
 This package re-exports the shared models, capabilities, events and exceptions,
@@ -106,9 +106,15 @@ What each provider advertises today:
 | Epic | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | | | | ✓ |
 | GameJolt | ✓ | ✓ | | ✓ | ✓ | | | | | |
 | PlayFab | | ✓ | ✓ | ✓ | ✓ | | ✓ | | | |
+| Discord | | | | | | ✓ | | ✓¹ | | |
 | Game Center | ✓ | ✓ | | | | | | | | |
 | Google Play (Android) | ✓ | ✓ | | | | | | | ✓ | |
 | Google Play (REST) | ✓ | ✓ | | | | | | | | |
+
+¹ Only from the Discord app: players invite friends there, and the game receives the
+join as a `JoinRequestedEvent`. Discord does not advertise
+`GameCapability.invitations`, because that one covers `sendInvitation`: the game
+sending the invite, which Discord only allows with its approval.
 
 `overlays` (the native achievements and leaderboards screens) is only on Google
 Play Android today, and `matchmaking` has no provider yet; calling an
@@ -118,7 +124,8 @@ placeholder and advertises nothing.
 ### Provider IDs
 
 Every provider exposes a stable `providerId` (`steam`, `epic`, `game_center`,
-`google_play_rest`, `google_play_android`, `gamejolt`, `playfab`). It never changes across versions and is
+`google_play_rest`, `google_play_android`, `gamejolt`, `playfab`, `discord`).
+It never changes across versions and is
 what results use to say which provider did what. Each Google Play tier
 (REST / Android) has its own id. Data read through the facade
 (`getAchievements`, `getFriends`, `getLeaderboard`, `getStat`, `loadData`,
@@ -239,6 +246,22 @@ await GameServices.leaveLobby(joined); // calls on a Lobby route by its provider
   `LobbyMemberLeftEvent`, `LobbyDataChangedEvent`, `LobbyOwnerChangedEvent` and
   `LobbyClosedEvent`.
 - Call `GameServices.dispose()` when the app closes so the player leaves.
+
+To let friends join from the player's profile, advertise the lobby on every
+provider with `presence`, such as
+[Discord](https://pub.dev/packages/unified_game_services_discord):
+
+```dart
+final ad = await GameServices.advertiseLobby(
+  lobby,
+  presence: const RichPresence(state: 'In lobby', details: 'Ranked'),
+);
+await ad.update(const RichPresence(state: 'In game', details: 'Ranked'));
+await ad.stop();
+```
+
+It fills in the party and the join token, and follows the lobby as players come
+and go. `ad.lastResult` has the outcome per provider.
 
 Provider limits (Steam only searches public lobbies; PlayFab needs
 `lobbySearchKeys` and has no automatic owner migration) are in each provider's
@@ -398,6 +421,7 @@ In a consumer project with this dependency resolved, install package skills with
 | `unified_game_services_game_center` | Apple Game Center provider (GameKit via Objective-C FFI). | macOS, iOS |
 | `unified_game_services_gamejolt` | GameJolt provider (REST). | all |
 | `unified_game_services_playfab` | PlayFab provider (REST). | all |
+| `unified_game_services_discord` | Discord rich presence, game invites and joins (local IPC). | desktop |
 | `unified_game_services_google_play_rest` | Google Play Games via REST — cross-platform, achievements + leaderboards. | all |
 | `unified_game_services_google_play_android` | Google Play Games via the on-device Play Games v2 Java SDK (`package:jni`) — native write UI. | Android |
 | `unified_game_services_google_play` | Auto-selects native on Android, REST elsewhere (incl. web). Pure Dart. | all |

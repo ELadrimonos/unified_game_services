@@ -39,6 +39,7 @@ redistribute. In particular:
 - **Epic Online Services** and **Epic Games** are trademarks of
   **Epic Games, Inc.**
 - **Xbox** and **PlayFab** are trademarks of **Microsoft Corporation**.
+- **Discord** is a trademark of **Discord Inc.**
 - **Google Play** and **Google Play Games** are trademarks of **Google LLC**.
 - **Game Center** and **Apple** are trademarks of **Apple Inc.**
 
