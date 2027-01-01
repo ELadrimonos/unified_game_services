@@ -13,7 +13,7 @@ description: >-
 1. Ask which backend, target platforms, authentication mechanism, and operations
    the app needs. Identify the backend's real semantics before advertising support.
 2. Keep the provider package pure Dart. Depend on
-   `unified_game_services_platform_interface: ^0.2.1`; do not depend on the
+   `unified_game_services_platform_interface: ^0.2.3`; do not depend on the
    facade, another provider, Flutter, or platform channels. Native integrations
    can use FFI, conditional exports, and host-supplied runtime resources.
 3. Extend `UnifiedGameServicesPlatform`, not `implements`. Let the constructor
@@ -119,7 +119,7 @@ class CustomProvider extends UnifiedGameServicesPlatform {
 - If implementing lobbies, preserve `LobbyKind` using the reserved
   `lobbyKindDataKey` (`ugs_kind`) and strip that metadata from user-visible data.
 
-In the **consumer app**, depend on `unified_game_services: ^0.2.2` and the custom
+In the **consumer app**, depend on `unified_game_services: ^0.2.3` and the custom
 provider package. After implementing achievements, wire its IDs as follows
 (`provider.providerId` must be `custom_backend`):
 

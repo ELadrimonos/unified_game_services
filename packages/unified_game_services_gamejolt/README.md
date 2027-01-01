@@ -22,8 +22,8 @@ are not advertised. Online presence is available as a provider-specific
 
 ```yaml
 dependencies:
-  unified_game_services: ^0.2.2
-  unified_game_services_gamejolt: ^0.2.0
+  unified_game_services: ^0.2.3
+  unified_game_services_gamejolt: ^0.2.1
 ```
 
 ## Credentials

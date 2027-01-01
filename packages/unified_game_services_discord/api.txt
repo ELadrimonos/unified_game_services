@@ -19,22 +19,39 @@ package:unified_game_services_discord/unified_game_services_discord.dart:
   DiscordProvider (class extends UnifiedGameServicesPlatform):
     isSupported (static getter: bool)
     new (constructor: DiscordProvider Function({required String applicationId, bool publicParty}))
+    withConnector (constructor: DiscordProvider Function({required String applicationId, required Future<IpcTransport> Function() connector, bool publicParty}), visible for testing)
     applicationId (getter: String)
+    capabilities (getter: Set<GameCapability>)
+    events (getter: Stream<GameServiceEvent>)
     joinRequests (getter: Stream<DiscordJoinRequest>)
     providerId (getter: String)
     publicParty (getter: bool)
+    clearPresence (method: Future<void> Function())
+    dispose (method: Future<void> Function())
+    getCurrentPlayer (method: Future<PlayerProfile?> Function())
+    isSignedIn (method: Future<bool> Function())
     registerLaunchCommand (method: Future<void> Function({String? command, int? steamAppId}))
     setActivity (method: Future<void> Function(RichPresence, {DiscordAssets? assets, List<DiscordButton> buttons}))
+    setPresence (method: Future<void> Function(RichPresence))
+    signIn (method: Future<PlayerProfile?> Function())
+    signOut (method: Future<void> Function())
+package:unified_game_services_discord/src/ipc/ipc_transport.dart:
+  IpcTransport (non-public)
 dart:async:
   Future (referenced)
   Stream (referenced)
 dart:core:
   List (referenced)
   Object (referenced)
+  Set (referenced)
   String (referenced)
   Uri (referenced)
   bool (referenced)
   int (referenced)
+package:unified_game_services_platform_interface/src/capabilities.dart:
+  GameCapability (referenced)
+package:unified_game_services_platform_interface/src/events.dart:
+  GameServiceEvent (referenced)
 package:unified_game_services_platform_interface/src/models/player_profile.dart:
   PlayerProfile (referenced)
 package:unified_game_services_platform_interface/src/models/rich_presence.dart:

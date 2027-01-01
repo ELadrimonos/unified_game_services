@@ -90,7 +90,7 @@ Contributor and architecture details live in [`CLAUDE.md`](CLAUDE.md).
 
 This is an **independent, unofficial** library. It is not affiliated with or
 endorsed by any platform vendor (Valve, Game Jolt, Epic Games, Microsoft,
-Google, Apple). All trademarks belong to their respective owners and are used
+Google, Apple, Discord). All trademarks belong to their respective owners and are used
 only to identify the service each provider integrates with.
 
 The repository bundles **no vendor SDK or native binary** it lacks permission

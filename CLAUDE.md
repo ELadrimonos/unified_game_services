@@ -282,7 +282,9 @@ Pure-Dart-reachable providers ship first:
   Advertises **presence** only: lobbies live in another provider and the facade's
   `advertiseLobby` publishes them. Facts checked against a real client (limits,
   secrets vs buttons, the real reject command) are in `docs/design/discord.md`.
-  The analyzer resolves the web stub, so tests import `src/discord_provider.dart`.
+  The entry point exports the real provider by default and the stub on
+  `dart.library.js_interop` (the reverse of Steam/Epic), so the analyzer, dartdoc
+  and `api.txt` see the real one.
 
 - **Game Center** — Obj-C GameKit via `dart:ffi` + `package:objective_c` (pure
   Dart, no Flutter). Implemented: auth + achievements + leaderboards. macOS/iOS

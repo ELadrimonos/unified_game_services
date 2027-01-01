@@ -1,7 +1,7 @@
 ---
 name: unified-game-services-game-center-setup
 description: >-
-  Use when configuring unified_game_services_game_center 0.2.0 on macOS or iOS,
+  Use when configuring unified_game_services_game_center 0.2.1 on macOS or iOS,
   setting up signing and App Store Connect, wiring GameKit authentication in a
   host app, or diagnosing entitlement, sign-in UI, and main-run-loop failures.
 ---
@@ -63,8 +63,8 @@ account. Do not present its entitlement/FFI handshake checks as proof of success
 
 ## Wire the 0.2.0 API
 
-Add `unified_game_services: ^0.2.2` and
-`unified_game_services_game_center: ^0.2.0` to the app's dependencies. Create
+Add `unified_game_services: ^0.2.3` and
+`unified_game_services_game_center: ^0.2.1` to the app's dependencies. Create
 `GameCenterProvider()` with **no mapping arguments**. ID tables belong on the
 facade; do not use old `achievementIds`, `leaderboardIds`, or `registerWith` APIs.
 
