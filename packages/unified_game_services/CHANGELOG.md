@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.3+2
 
 - Docs: shorten the Discord invitations cell in the capabilities table.
 
