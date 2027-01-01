@@ -36,7 +36,8 @@ void main(List<String> args) {
       multiLine: true,
     ).firstMatch(text);
     if (name != null && version != null) {
-      versions[name.group(1)!] = version.group(1)!;
+      // Docs-only releases (`0.2.3+1`) keep `^0.2.3` in the snippets.
+      versions[name.group(1)!] = version.group(1)!.split('+').first;
     }
   }
 

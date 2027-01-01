@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.3+1
 
 - Docs: explain in the capabilities table that Discord invites are sent from the
   Discord app.
