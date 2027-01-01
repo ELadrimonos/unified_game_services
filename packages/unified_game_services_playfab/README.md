@@ -56,16 +56,23 @@ token (refreshed automatically) and map like this:
 - **No PubSub.** This provider is REST-only. Lobbies are created with
   `UseConnections: false` and owner migration `None` (otherwise they would not
   be searchable), so PlayFab never hands ownership to someone else for you.
-  Events come from polling every `lobbyPollInterval` (default 5 s, `null`
-  disables it; call `pollLobbies()` yourself).
+  Events come from polling every `lobbyPollInterval` (default 12 s, `null`
+  disables it; call `pollLobbies()` yourself), so a player joining or leaving
+  can take that long to show.
+- **Rate limit.** PlayFab throttles `GetLobby` per player: 8 quick calls were
+  enough in a live test. Creating, joining and changing a lobby use it too.
+  Polling then pauses for as long as PlayFab asks (42 s in that test), and
+  someone who joins and leaves meanwhile goes unnoticed. An interval under 10 s
+  makes this happen again and again.
 - **Ids.** Members and owner are identified by their title-player *entity id*
   (`PlayFabProvider.entityId`), not their `PlayFabId`.
   `dispose()` leaves the lobbies it joined; if the app is killed instead, PlayFab
   does not notice (no PubSub), so the player stays listed as a member. `Lobby.joinToken` is the
   connection string; share it through your own channel or rich presence.
 
-Not verified against a live PlayFab title yet; the tests use recorded request and
-response shapes from the REST reference.
+Creating, joining, leaving and polling lobbies were checked against a live title.
+The other lobby calls are only tested with request and response shapes from the
+REST reference.
 
 ## Usage
 

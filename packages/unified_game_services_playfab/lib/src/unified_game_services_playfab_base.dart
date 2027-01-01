@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:unified_game_services_platform_interface/unified_game_services_platform_interface.dart';
 
 import 'playfab_client.dart';
+import 'throttled_exception.dart';
 
 /// A provider for PlayFab, backed by the PlayFab Client API over REST.
 ///
@@ -47,6 +48,10 @@ class PlayFabProvider extends UnifiedGameServicesPlatform {
   /// [customId]. [displayName] is applied after every sign-in. [httpClient] and
   /// [baseUrl] are passed to the underlying [PlayFabClient]; the client closes
   /// [httpClient] in [dispose].
+  ///
+  /// Lobby events come from asking PlayFab every [lobbyPollInterval]; `null`
+  /// disables it. PlayFab throttles players that ask more often than about once
+  /// every 10 seconds, so a shorter interval ends up delaying events.
   PlayFabProvider({
     required String titleId,
     required this.customId,
@@ -55,7 +60,7 @@ class PlayFabProvider extends UnifiedGameServicesPlatform {
     http.Client? httpClient,
     String? baseUrl,
     Map<String, String> lobbySearchKeys = const {},
-    Duration? lobbyPollInterval = const Duration(seconds: 5),
+    Duration? lobbyPollInterval = const Duration(seconds: 12),
   }) : _createAccount = createAccount,
        _searchKeys = _validatedSearchKeys(lobbySearchKeys),
        _lobbyPollInterval = lobbyPollInterval,
@@ -76,7 +81,7 @@ class PlayFabProvider extends UnifiedGameServicesPlatform {
     this.displayName,
     bool createAccount = true,
     Map<String, String> lobbySearchKeys = const {},
-    Duration? lobbyPollInterval = const Duration(seconds: 5),
+    Duration? lobbyPollInterval = const Duration(seconds: 12),
     // ignore_for_file: prefer_initializing_formals
   }) : _client = client,
        _createAccount = createAccount,
@@ -474,6 +479,9 @@ class PlayFabProvider extends UnifiedGameServicesPlatform {
   Timer? _poller;
   var _polling = false;
 
+  /// Polling pauses until then, because PlayFab throttled a request.
+  DateTime? _throttledUntil;
+
   static final RegExp _searchKeyPattern = RegExp(
     r'^(string|number)_key([1-9]|[12][0-9]|30)$',
   );
@@ -809,8 +817,14 @@ class PlayFabProvider extends UnifiedGameServicesPlatform {
   /// Fetches every lobby this provider joined and emits the lobby events for
   /// what changed since the last look. Called on a timer every
   /// `lobbyPollInterval`; call it yourself when polling is disabled (`null`).
+  ///
+  /// Does nothing while PlayFab is throttling this player: it waits as long as
+  /// PlayFab asks, and the next call after that reports what changed.
   Future<void> pollLobbies() async {
     if (_polling) return;
+    final until = _throttledUntil;
+    if (until != null && DateTime.now().isBefore(until)) return;
+    _throttledUntil = null;
     _polling = true;
     try {
       for (final id in _watched.keys.toList()) {
@@ -819,6 +833,11 @@ class PlayFabProvider extends UnifiedGameServicesPlatform {
         final Lobby? current;
         try {
           current = await getLobby(id);
+        } on ThrottledException catch (e) {
+          _throttledUntil = DateTime.now().add(
+            e.retryAfter ?? const Duration(seconds: 30),
+          );
+          break; // every other lobby would be rejected too
         } on GameServiceException {
           continue; // transient; try again on the next tick
         }
